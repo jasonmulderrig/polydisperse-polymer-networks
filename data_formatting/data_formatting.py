@@ -12,7 +12,7 @@ import numpy as np
 from src.file_io.file_io import data_filepath_str
 
 if __name__ == "__main__":
-    data_filepath = data_filepath_str()
+    data_filepath = data_filepath_str("bimodal_pdms_ntwrks_je_mark")
     mark_filenames = [
         data_filepath+"bimodal-pdms-ntwrks-andrady-llorente-mark-end-linked-pdms-chains-ix-1980",
         data_filepath+"bimodal-pdms-ntwrks-andrady-llorente-mark-end-linked-pdms-chains-vii-1980",

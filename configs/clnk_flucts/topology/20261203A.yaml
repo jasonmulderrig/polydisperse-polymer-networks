@@ -1,0 +1,54 @@
+n:
+  -
+    - 15.
+    - 30.
+    - 30.
+  -
+    - 5.
+    - 35.
+    - 35.
+  -
+    - 19.
+    - 19.
+    - 37.
+  -
+    - 11.
+    - 11.
+    - 53.
+  -
+    - 13.
+    - 29.
+    - 29.
+    - 29.
+  -
+    - 4.
+    - 32.
+    - 32.
+    - 32.
+  -
+    - 17.
+    - 17.
+    - 33.
+    - 33.
+  -
+    - 9.
+    - 9.
+    - 41.
+    - 41.
+  -
+    - 20.
+    - 20.
+    - 20.
+    - 40.
+  -
+    - 13.
+    - 13.
+    - 13.
+    - 61.
+n_init: explicit
+b: 1.
+kappa_n: 0.
+zeta_n_char: 0.
+w_c_dist: inext_morovati_dargazany_fjc
+w_c_dfrmtn_dist: log_barrier_clnk_vol_pnlty
+type_8_chn_clnk: cube

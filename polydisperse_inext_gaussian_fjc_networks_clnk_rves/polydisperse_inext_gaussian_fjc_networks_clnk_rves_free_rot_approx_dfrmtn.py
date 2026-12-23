@@ -70,7 +70,7 @@ def main(cfg: DictConfig) -> None:
     b_clnks = np.empty_like(n_clnks)
     kappa_n_clnks = np.empty_like(n_clnks)
     zeta_n_char_clnks = np.empty_like(n_clnks)
-    w_c_dist_clnks = np.empty_like(n_clnks, dtype="U19")
+    w_c_dist_clnks = np.empty_like(n_clnks, dtype="U28")
     for chn_indx in np.ndindex(np.shape(n_clnks)):
         b_clnks[chn_indx] = cfg.topology.b
         kappa_n_clnks[chn_indx] = cfg.topology.kappa_n
@@ -218,7 +218,7 @@ def main(cfg: DictConfig) -> None:
         zeta_n_char_clnks_geo_isomrphc_set = np.empty_like(
             n_clnks_geo_isomrphc_set)
         w_c_dist_clnks_geo_isomrphc_set = np.empty_like(
-            n_clnks_geo_isomrphc_set, dtype="U19")
+            n_clnks_geo_isomrphc_set, dtype="U28")
         for chn_indx in np.ndindex(np.shape(n_clnks_geo_isomrphc_set)):
             b_clnks_geo_isomrphc_set[chn_indx] = cfg.topology.b
             kappa_n_clnks_geo_isomrphc_set[chn_indx] = cfg.topology.kappa_n
@@ -549,11 +549,11 @@ def main(cfg: DictConfig) -> None:
                         + W_clnk_y_flucts_clnks_geo_isomrphc_set_free_rot_approx
                     )
             
-                # Print statement tracking deformation
-                dfrmtn_protocol_class_str = dfrmtn_protocol_class[protocol_indx]
-                if dfrmtn_protocol_class_str == "uniaxial": dfrmtn_str = "lmbda"
-                elif dfrmtn_protocol_class_str == "simple_shear": dfrmtn_str = "s"
-                print("Free rotation approximation, n_clnks_geo_isomrphc_set = {}, {}, {}={}".format(n_clnks_geo_isomrphc_sets[set_indx], dfrmtn_protocol_class_str, dfrmtn_str, dfrmtn_arr[dfrmtn_step]))
+                # # Print statement tracking deformation
+                # dfrmtn_protocol_class_str = dfrmtn_protocol_class[protocol_indx]
+                # if dfrmtn_protocol_class_str == "uniaxial": dfrmtn_str = "lmbda"
+                # elif dfrmtn_protocol_class_str == "simple_shear": dfrmtn_str = "s"
+                # print("Free rotation approximation, n_clnks_geo_isomrphc_set = {}, {}, {}={}".format(n_clnks_geo_isomrphc_sets[set_indx], dfrmtn_protocol_class_str, dfrmtn_str, dfrmtn_arr[dfrmtn_step]))
     
     # Generate filenames and save data
     for protocol_indx in range(dfrmtn_protocol_num):

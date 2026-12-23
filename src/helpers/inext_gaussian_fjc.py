@@ -28,15 +28,13 @@ def s_cn_func(gamma: npt.ArrayLike) -> npt.ArrayLike:
         gamma (npt.ArrayLike): Absolute/Equilibrium chain stretch.
     
     Returns:
-        npt.ArrayLike: Nondimensional chain-level entropic free
-        energy contribution per segment.
+        npt.ArrayLike: Nondimensional chain-level entropic free energy
+        contribution per segment.
     
     """
     return 3. / 2. * gamma**2
 
-def s_c_func(
-        gamma: npt.ArrayLike,
-        n: npt.ArrayLike) -> npt.ArrayLike:
+def s_c_func(gamma: npt.ArrayLike, n: float) -> npt.ArrayLike:
     """Nondimensional chain entropic free energy contribution.
     
     This function returns the nondimensional chain entropic free energy
@@ -44,7 +42,7 @@ def s_c_func(
 
     Args:
         gamma (npt.ArrayLike): Absolute/Equilibrium chain stretch.
-        n (npt.ArrayLike): Number of chain segments.
+        n (float): Number of chain segments.
     
     Returns:
         npt.ArrayLike: Nondimensional chain entropic free energy
@@ -63,15 +61,13 @@ def w_cn_func(gamma: npt.ArrayLike) -> npt.ArrayLike:
         gamma (npt.ArrayLike): Absolute/Equilibrium chain stretch.
     
     Returns:
-        npt.ArrayLike: Nondimensional chain-level Helmholtz free
-        energy per segment.
+        npt.ArrayLike: Nondimensional chain-level Helmholtz free energy
+        per segment.
     
     """
     return s_cn_func(gamma)
 
-def w_c_func(
-        gamma: npt.ArrayLike,
-        n: npt.ArrayLike) -> npt.ArrayLike:
+def w_c_func(gamma: npt.ArrayLike, n: float) -> npt.ArrayLike:
     """Nondimensional chain-level Helmholtz free energy.
     
     This function returns the nondimensional chain-level Helmholtz free
@@ -79,11 +75,10 @@ def w_c_func(
 
     Args:
         gamma (npt.ArrayLike): Absolute/Equilibrium chain stretch.
-        n (npt.ArrayLike): Number of chain segments.
+        n (float): Number of chain segments.
     
     Returns:
-        npt.ArrayLike: Nondimensional chain-level Helmholtz free
-        energy.
+        npt.ArrayLike: Nondimensional chain-level Helmholtz free energy.
     
     """
     return s_c_func(gamma, n)
@@ -119,7 +114,8 @@ def xi_c_vec_func(
 
 def dw_c__dy_clnk_func(
         gamma_vec: npt.NDArray[np.float64],
-        gamma: float) -> npt.NDArray[np.float64]:
+        gamma: float,
+        n: float) -> npt.NDArray[np.float64]:
     """Nondimensional derivative of the polymer chain free energy with
     respect to the cross-link junction position for a chain in the
     cross-link structure RVE.
@@ -131,6 +127,7 @@ def dw_c__dy_clnk_func(
     Args:
         gamma_vec (npt.NDArray[np.float64]): Absolute/Equilibrium chain stretch vector.
         gamma (float): Absolute/Equilibrium chain stretch.
+        n (float): Number of chain segments.
     
     Returns:
         npt.NDArray[np.float64]: Nondimensional derivative of the

@@ -1,18 +1,45 @@
 import os
 import pathlib
 
-def data_filepath_str() -> str:
+def data_filepath_str(datadir) -> str:
+    """Data filepath generator.
+    
+    This function returns the data baseline filepath. The filepath must
+    match the directory structure of the local computer. For Windows
+    machines, the backslash must be represented as a double backslash.
+    For Linux/Mac machines, the forwardslash can be directly represented
+    as a forwardslash.
+
+    Args:
+        datadir (str): Data directory name.
+    
+    Returns:
+        str: The data baseline filepath.
+    
+    """
     # For MacOS
-    data_filepath = f"/Users/jasonmulderrig/research/projects/polydisperse-polymer-networks/src/data/"
+    data_filepath = f"/Users/jasonmulderrig/research/projects/polydisperse-polymer-networks/src/data/{datadir}/"
     # For Windows OS
-    # data_filepath = f"C:\\Users\\mulderjp\\projects\\polydisperse-polymer-networks\\src\\data\\"
+    # data_filepath = f"C:\\Users\\mulderjp\\projects\\polydisperse-polymer-networks\\src\\data\\{datadir}\\"
     # For Linux
-    # data_filepath = f"/p/home/jpm2225/projects/polydisperse-polymer-networks/src/data/"
+    # data_filepath = f"/p/home/jpm2225/projects/polydisperse-polymer-networks/src/data/{datadir}/"
     if os.path.isdir(data_filepath) == False:
         pathlib.Path(data_filepath).mkdir(parents=True, exist_ok=True)
     return data_filepath
 
 def spherical_quadrature_filepath_str() -> str:
+    """Data spherical quadrature generator.
+        
+    This function returns the spherical quadrature baseline filepath.
+    The filepath must match the directory structure of the local
+    computer. For Windows machines, the backslash must be represented as
+    a double backslash. For Linux/Mac machines, the forwardslash can be
+    directly represented as a forwardslash.
+
+    Returns:
+        str: The spherical quadrature baseline filepath.
+    
+    """
     # For MacOS
     sph_quad_filepath = f"/Users/jasonmulderrig/research/projects/polydisperse-polymer-networks/src/spherical_quadrature/"
     # For Windows OS

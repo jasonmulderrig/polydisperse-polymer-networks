@@ -337,6 +337,7 @@ def W_clnk_chns_func(
 def dW_clnk_chns__dy_clnk_func(
         gamma_vec_clnk: npt.NDArray[np.float64],
         gamma_clnk: npt.NDArray[np.float64],
+        n_clnk: npt.NDArray[np.float64],
         b_clnk: npt.NDArray[np.float64],
         dw_c__dy_clnk_func_clnk: npt.NDArray[np.object_],
         dw_c__dy_clnk_args_clnk: npt.NDArray[np.object_]) -> npt.NDArray[np.float64]:
@@ -350,6 +351,7 @@ def dW_clnk_chns__dy_clnk_func(
     Args:
         gamma_vec_clnk (npt.NDArray[np.float64]): Absolute/Equilibrium chain stretch vector for each chain in the cross-link structure RVE.
         gamma_clnk (npt.NDArray[np.float64]): Absolute/Equilibrium chain stretch for each chain in the cross-link structure RVE.
+        n_clnk (npt.NDArray[np.float64]): Number of chain segments for each chain in the cross-link structure RVE.
         b_clnk (npt.NDArray[np.float64]): Chain segment and/or cross-linker diameter for each chain in the cross-link structure RVE.
         dw_c__dy_clnk_func_clnk (npt.NDArray[np.object_]): Nondimensional derivative of the polymer chain free energy with respect to the cross-link junction position function for each chain in the cross-link structure RVE.
         dw_c__dy_clnk_args_clnk (npt.NDArray[np.object_]): The arguments needed for the nondimensional derivative of the polymer chain free energy with respect to the cross-link junction position function (beyond the absolute/equilibrium chain stretch vector gamma_vec and the absolute/equilibrium chain stretch gamma) for each chain in the cross-link structure RVE.
@@ -367,7 +369,7 @@ def dW_clnk_chns__dy_clnk_func(
             b_clnk[chn_indx] / b_clnk_geo_mean
             * dw_c__dy_clnk_func_clnk[chn_indx](
                 gamma_vec_clnk[chn_indx], gamma_clnk[chn_indx],
-                *dw_c__dy_clnk_args_clnk[chn_indx])
+                n_clnk[chn_indx], *dw_c__dy_clnk_args_clnk[chn_indx])
         )
     return dW_clnk_chns__dy_clnk
 

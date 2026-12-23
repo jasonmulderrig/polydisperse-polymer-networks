@@ -104,7 +104,8 @@ def edges_and_edges_attr_to_sparse_nghbr_arr_and_sparse_nghbr_attr_arr(
         edges: npt.NDArray[np.int64],
         binary_edges_type: npt.NDArray[np.int64] | None = None,
         edges_attr: npt.NDArray[np.float64] | None = None,
-        symmtry: bool = True) -> npt.NDArray[np.int64] | tuple[npt.NDArray[np.int64], npt.NDArray[np.float64]] | None:
+        symmtry: bool = True,
+        antisymmtry: bool = False) -> npt.NDArray[np.int64] | tuple[npt.NDArray[np.int64], npt.NDArray[np.float64]] | None:
     """Sparse neighbor array and corresponding sparse neighbor edge
     attributes array converted from edges, binary edge type, and edge
     attributes arrays.
@@ -145,15 +146,17 @@ def edges_and_edges_attr_to_sparse_nghbr_arr_and_sparse_nghbr_attr_arr(
     provided in the edges array, without any additional considerations.
     If a sparse neighbor edge attributes array is also called for, then
     it will be created in a corresponding symmetric or upper-triangular
-    fashion as well.
+    fashion as well. Furthermore, antisymmetry in the symmetric sparse
+    neighbor edge attributes array entries can also be called for.
 
     Args:
         en (int): Number of nodes.
         k_max (int): Maximal degree of any given node.
         edges (npt.NDArray[np.int64]): 2D array with (em, 2) int entries of edges.
         binary_edges_type (npt.NDArray[np.int64] | None): 1D array with em int entries of binary edge type labels. Labels can be either 1 or 2.
-        edges_attr (npt.NDArray[np.float64] | None): 1D array with em float entries of edge attributes.
+        edges_attr (npt.NDArray[np.float64] | None): At-least 1D array with em float entries of edge attributes (in axis 0).
         symmtry (bool): Boolean flag to create either a symmetric (if True) or an upper-triangular (if False) sparse neighbor array. If called for, a corresponding symmetric or upper-triangular sparse neighbor edge attributes array will also be created.
+        antisymmtry (bool): Boolean flag to impose antisymmetry in a symmetric sparse neighbor edge attributes array (if True). Here, antisymmetry means that the corresponding symmetric edge attribute is multiplied by -1 (with respect to its base value).
     
     Returns:
         npt.NDArray[np.int64] | tuple[npt.NDArray[np.int64], npt.NDArray[np.float64]] | None:
@@ -233,7 +236,8 @@ def edges_and_edges_attr_to_sparse_nghbr_arr_and_sparse_nghbr_attr_arr(
     # Initialize the sparse neighbor array. If provided, also
     # initialize the sparse neighbor edge attributes array.
     sparse_nghbr_arr = np.zeros((en, k_max), dtype=int)
-    if edges_attr is not None: sparse_nghbr_attr_arr = np.zeros((en, k_max))
+    if edges_attr is not None:
+        sparse_nghbr_attr_arr = np.zeros((en, k_max)+np.shape(edges_attr_copy)[1:])
 
     # Directly enter each edge from the edges array in the sparse
     # neighbor array in order to create the default upper-triangular 
@@ -305,18 +309,24 @@ def edges_and_edges_attr_to_sparse_nghbr_arr_and_sparse_nghbr_attr_arr(
                 else: sparse_nghbr_arr[core_node_1, k_indx] = sparse_nghbr_node
 
                 # If provided, input the edge attribute to the sparse
-                # neighbor edge attributes array
+                # neighbor edge attributes array, and if called for, do
+                # so antisymmetrically
                 if edges_attr is not None:
-                    sparse_nghbr_attr_arr[core_node_1, k_indx] = edges_attr_copy[edge]
+                    if antisymmtry:
+                        sparse_nghbr_attr_arr[core_node_1, k_indx] = -edges_attr_copy[edge]
+                    else:
+                        sparse_nghbr_attr_arr[core_node_1, k_indx] = edges_attr_copy[edge]
     
     # Sort the values of each row of the sparse neighbor array. If
     # provided, correspondingly sort the values of the sparse neighbor
-    # edge attributes array 
+    # edge attributes array.
     sort_indcs = np.argsort(sparse_nghbr_arr, axis=1)
     sparse_nghbr_arr = np.take_along_axis(sparse_nghbr_arr, sort_indcs, axis=1)
     if edges_attr is not None:
         sparse_nghbr_attr_arr = np.take_along_axis(
-            sparse_nghbr_attr_arr, sort_indcs, axis=1)
+            sparse_nghbr_attr_arr,
+            np.reshape(sort_indcs, np.shape(sort_indcs)+(1,)*(np.ndim(sparse_nghbr_attr_arr)-2)),
+            axis=1)
         return sparse_nghbr_arr, sparse_nghbr_attr_arr
     else: return sparse_nghbr_arr
 
@@ -369,12 +379,13 @@ def sparse_nghbr_arr_and_sparse_nghbr_attr_arr_to_edges_and_edges_attr(
         raise ValueError(error_str)
     
     # If provided, confirm that the sparse neighbor edge attributes
-    # array has the same shape as the sparse neighbor array
+    # array has the same core sparse neighbor array shape
     if sparse_nghbr_attr_arr is not None:
-        if np.shape(sparse_nghbr_arr_copy) != np.shape(sparse_nghbr_attr_arr_copy):
+        if np.shape(sparse_nghbr_arr_copy) != np.shape(sparse_nghbr_attr_arr_copy)[:2]:
             error_str = (
-                "The shape of the sparse neighbor edge attributes is "
-                + "not the same shape as the sparse neighbor array."
+                "The core shape of the sparse neighbor edge attributes "
+                + "does not match the shape as the sparse neighbor "
+                + "array."
             )
             raise ValueError(error_str)
 
@@ -441,7 +452,8 @@ def sparse_nghbr_arr_and_sparse_nghbr_attr_arr_to_edges_and_edges_attr(
     # type array. If provided, initialize the edge attributes array. 
     edges = np.empty((em, 2), dtype=int)
     if return_binary_edges_type: binary_edges_type = np.empty(em, dtype=int)
-    if sparse_nghbr_attr_arr is not None: edges_attr = np.empty(em)
+    if sparse_nghbr_attr_arr is not None:
+        edges_attr = np.empty((em,)+np.shape(sparse_nghbr_attr_arr_copy)[2:])
 
     # Directly enter each edge from the sparse neighbor array in the 
     # edges array
@@ -638,7 +650,8 @@ def sparse_nghbr_arr_largest_connected_component(
         k_max: int,
         edges: npt.NDArray[np.int64],
         binary_edges_type: npt.NDArray[np.int64] | None = None,
-        edges_attr: npt.NDArray[np.float64] | None = None) -> npt.NDArray[np.int64] | tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]] | tuple[npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.float64]] | None:
+        edges_attr: npt.NDArray[np.float64] | None = None,
+        antisymmtry: bool = False) -> npt.NDArray[np.int64] | tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]] | tuple[npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.float64]] | None:
     """Largest/maximum connected component extraction via the sparse
     neighbor array.
 
@@ -650,7 +663,8 @@ def sparse_nghbr_arr_largest_connected_component(
         k_max (int): Maximal degree of any given node.
         edges (npt.NDArray[np.int64]): 2D array with (em, 2) int entries of edges.
         binary_edges_type (npt.NDArray[np.int64] | None): 1D array with em int entries of binary edge type labels. Labels can be either 1 or 2.
-        edges_attr (npt.NDArray[np.float64] | None): 1D array with em float entries of edge attributes.
+        edges_attr (npt.NDArray[np.float64] | None): At-least 1D array with em float entries of edge attributes (in axis 0).
+        antisymmtry (bool): Boolean flag to impose antisymmetry in a symmetric sparse neighbor edge attributes array (if True). Here, antisymmetry means that the corresponding symmetric edge attribute is multiplied by -1 (with respect to its base value).
     
     Returns:
         npt.NDArray[np.int64] | tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]] | tuple[npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.float64]] | None:
@@ -665,13 +679,13 @@ def sparse_nghbr_arr_largest_connected_component(
         sparse_nghbr_arr, sparse_nghbr_attr_arr = (
             edges_and_edges_attr_to_sparse_nghbr_arr_and_sparse_nghbr_attr_arr(
                 en, k_max, edges, binary_edges_type=binary_edges_type,
-                edges_attr=edges_attr, symmtry=True)
+                edges_attr=edges_attr, symmtry=True, antisymmtry=antisymmtry)
         )
     else:
         sparse_nghbr_arr = (
             edges_and_edges_attr_to_sparse_nghbr_arr_and_sparse_nghbr_attr_arr(
                 en, k_max, edges, binary_edges_type=binary_edges_type,
-                edges_attr=edges_attr, symmtry=True)
+                edges_attr=edges_attr, symmtry=True, antisymmtry=antisymmtry)
         )
     
     # Return the absolute value of all sparse neighbor array entries,

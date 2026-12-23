@@ -46,6 +46,9 @@ def master_gamma_crits_func(
     elif w_c_dist == "inext_kuhn_grun_fjc":
         from src.helpers.inext_kuhn_grun_fjc import gamma_crit_func
         return tuple([gamma_crit_func(kappa_n, zeta_n_char)])
+    elif w_c_dist == "inext_morovati_dargazany_fjc":
+        from src.helpers.inext_morovati_dargazany_fjc import gamma_crit_func
+        return tuple([gamma_crit_func(kappa_n, zeta_n_char)])
     elif w_c_dist == "cufjc":
         from src.helpers.cufjc import (
             gamma_pade_to_bergstrom_crit_func,
@@ -90,6 +93,8 @@ def master_gamma_crit_func(
         from src.helpers.inext_gaussian_fjc import gamma_crit_func
     elif w_c_dist == "inext_kuhn_grun_fjc":
         from src.helpers.inext_kuhn_grun_fjc import gamma_crit_func
+    elif w_c_dist == "inext_morovati_dargazany_fjc":
+        from src.helpers.inext_morovati_dargazany_fjc import gamma_crit_func
     elif w_c_dist == "cufjc":
         from src.helpers.cufjc import gamma_crit_func
     else:
@@ -123,6 +128,7 @@ def master_gamma_rms_args_func(
     """
     if w_c_dist == "inext_gaussian_fjc": return tuple([])
     elif w_c_dist == "inext_kuhn_grun_fjc": return tuple([])
+    elif w_c_dist == "inext_morovati_dargazany_fjc": return tuple([])
     elif w_c_dist == "cufjc": return tuple([kappa_n, zeta_n_char, *gamma_crits])
     else:
         error_str = "The called-for polymer chain model is not implemented!"
@@ -163,7 +169,7 @@ def master_gamma_rms_func(
     """
     if w_c_dist == "inext_gaussian_fjc":
         return 1. / np.sqrt(n) # r_rms = np.sqrt(n) * b
-    elif w_c_dist == "inext_kuhn_grun_fjc":
+    elif w_c_dist == "inext_kuhn_grun_fjc" or w_c_dist == "inext_morovati_dargazany_fjc":
         def Jac_func(x_max: float, x_min: float) -> float:
             """Scalar Jacobian for a transformation between two
             one-dimensional coordinate spaces.
@@ -239,3 +245,20 @@ def master_gamma_rms_func(
     else:
         error_str = "The called-for polymer chain model is not implemented!"
         raise NotImplementedError(error_str)
+
+def alpha_func(
+        gamma_naff: npt.ArrayLike,
+        gamma_aff: npt.ArrayLike) -> npt.ArrayLike:
+    """Non-affine chain deformation ratio.
+
+    This function calculates the non-affine chain deformation ratio.
+
+    Args:
+        gamma_naff (npt.ArrayLike): Non-affine absolute/equilibrium chain stretch.
+        gamma_aff (npt.ArrayLike): Affine absolute/equilibrium chain stretch.
+    
+    Returns:
+        npt.ArrayLike: Non-affine chain deformation ratio.
+    
+    """
+    return gamma_naff / gamma_aff

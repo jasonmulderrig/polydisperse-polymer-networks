@@ -1,0 +1,9 @@
+defaults:
+  - topology: 20261206A
+  - deformation: 20261206A
+  - _self_
+label:
+  workdir: clnk_flucts
+  date: !!str 20261206
+  batch: A
+  sample: 0

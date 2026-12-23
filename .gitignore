@@ -10,11 +10,18 @@
 **/raw/
 **/raw_archive/
 
-# Miscellaneous directories
-pylimer_tools_edits/
+# Miscellaneous directories and files
+bimodal_pdms_in_silico_elastically_effective_networks_sysnthesis.sh
+bimodal_pdms_networks_je_mark/
+clnk_flucts_chn_load_sharing_naff_dfrmtn/
+clnk_flucts_chn_load_sharing_naff_dfrmtn.sh
+elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel_analysis/
 mathematica_outputs/
-bimodal_pdms_networks/
-clnk_flucts_naff_dfrmtn/
+polydisperse_inext_kuhn_grun_fjc_networks_mesnet_vv/
+pylimer_tools_edits/
+/configs/clnk_flucts_chn_load_sharing_naff_dfrmtn/
+/configs/polydisperse_inext_kuhn_grun_fjc_networks_mesnet_vv/
+/src/data/polydisperse_inext_kuhn_grun_fjc_networks_mesnet_vv/
 
 ### Temporary files component of .gitignore
 *~
@@ -30,7 +37,7 @@ clnk_flucts_naff_dfrmtn/
 
 # Un-ignore dat files in the data and spherical quadrature source 
 # directories
-!/src/data/*.dat
+!/src/data/bimodal_pdms_ntwrks_je_mark/*.dat
 !/src/spherical_quadrature/*.dat
 
 # csv files

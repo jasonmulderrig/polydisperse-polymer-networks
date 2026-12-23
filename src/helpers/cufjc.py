@@ -689,7 +689,7 @@ def u_n_prime_func(
 
 def u_c_func(
         gamma_n: npt.ArrayLike,
-        n: npt.ArrayLike,
+        n: float,
         kappa_n: float,
         zeta_n_char: float,
         gamma_n_crit: float) -> npt.ArrayLike:
@@ -700,7 +700,7 @@ def u_c_func(
     
     Args:
         gamma_n (npt.ArrayLike): Segment stretch.
-        n (npt.ArrayLike): Number of chain segments.
+        n (float): Number of chain segments.
         kappa_n (float): Nondimensional segment stiffness.
         zeta_n_char (float): Nondimensional characteristic segment potential energy scale.
         gamma_n_crit (float): Critical segment stretch.
@@ -713,7 +713,7 @@ def u_c_func(
 
 def u_c_prime_func(
         gamma_n: npt.ArrayLike,
-        n: npt.ArrayLike,
+        n: float,
         kappa_n: float,
         zeta_n_char: float,
         gamma_n_crit: float) -> npt.ArrayLike:
@@ -724,7 +724,7 @@ def u_c_prime_func(
     
     Args:
         gamma_n (npt.ArrayLike): Segment stretch.
-        n (npt.ArrayLike): Number of chain segments.
+        n (float): Number of chain segments.
         kappa_n (float): Nondimensional segment stiffness.
         zeta_n_char (float): Nondimensional characteristic segment potential energy scale.
         gamma_n_crit (float): Critical segment stretch.
@@ -897,7 +897,7 @@ def u_n_tilde_prime_func(
 
 def u_c_tilde_func(
         gamma_n: npt.ArrayLike,
-        n: npt.ArrayLike,
+        n: float,
         kappa_n: float,
         zeta_n_char: float,
         gamma_n_crit: float) -> npt.ArrayLike:
@@ -908,7 +908,7 @@ def u_c_tilde_func(
     
     Args:
         gamma_n (npt.ArrayLike): Segment stretch.
-        n (npt.ArrayLike): Number of chain segments.
+        n (float): Number of chain segments.
         kappa_n (float): Nondimensional segment stiffness.
         zeta_n_char (float): Nondimensional characteristic segment potential energy scale.
         gamma_n_crit (float): Critical segment stretch.
@@ -922,7 +922,7 @@ def u_c_tilde_func(
 
 def u_c_tilde_prime_func(
         gamma_n: npt.ArrayLike,
-        n: npt.ArrayLike,
+        n: float,
         kappa_n: float,
         zeta_n_char: float,
         gamma_n_crit: float) -> npt.ArrayLike:
@@ -934,7 +934,7 @@ def u_c_tilde_prime_func(
     
     Args:
         gamma_n (npt.ArrayLike): Segment stretch.
-        n (npt.ArrayLike): Number of chain segments.
+        n (float): Number of chain segments.
         kappa_n (float): Nondimensional segment stiffness.
         zeta_n_char (float): Nondimensional characteristic segment potential energy scale.
         gamma_n_crit (float): Critical segment stretch.
@@ -983,7 +983,7 @@ def s_cn_func(
 
 def s_c_func(
         gamma: npt.ArrayLike,
-        n: npt.ArrayLike,
+        n: float,
         kappa_n: float,
         zeta_n_char: float,
         gamma_pade_to_bergstrom_crit: float,
@@ -997,7 +997,7 @@ def s_c_func(
 
     Args:
         gamma (npt.ArrayLike): Absolute/Equilibrium chain stretch.
-        n (npt.ArrayLike): Number of chain segments.
+        n (float): Number of chain segments.
         kappa_n (float): Nondimensional segment stiffness.
         zeta_n_char (float): Nondimensional characteristic segment potential energy scale.
         gamma_pade_to_bergstrom_crit (float): Pade-to-Bergstrom critical absolute/equilibrium segment stretch.
@@ -1050,7 +1050,7 @@ def psi_cn_func(
 
 def psi_c_func(
         gamma: npt.ArrayLike,
-        n: npt.ArrayLike,
+        n: float,
         kappa_n: float,
         zeta_n_char: float,
         gamma_n_crit: float,
@@ -1063,7 +1063,7 @@ def psi_c_func(
 
     Args:
         gamma (npt.ArrayLike): Absolute/Equilibrium chain stretch.
-        n (npt.ArrayLike): Number of chain segments.
+        n (float): Number of chain segments.
         kappa_n (float): Nondimensional segment stiffness.
         zeta_n_char (float): Nondimensional characteristic segment potential energy scale.
         gamma_n_crit (float): Critical segment stretch.
@@ -1116,7 +1116,7 @@ def w_cn_func(
 
 def w_c_func(
         gamma: npt.ArrayLike,
-        n: npt.ArrayLike,
+        n: float,
         kappa_n: float,
         zeta_n_char: float,
         gamma_n_crit: float,
@@ -1129,7 +1129,7 @@ def w_c_func(
 
     Args:
         gamma (npt.ArrayLike): Absolute/Equilibrium chain stretch.
-        n (npt.ArrayLike): Number of chain segments.
+        n (float): Number of chain segments.
         kappa_n (float): Nondimensional segment stiffness.
         zeta_n_char (float): Nondimensional characteristic segment potential energy scale.
         gamma_n_crit (float): Critical segment stretch.
@@ -1203,6 +1203,7 @@ def xi_c_vec_func(
 def dw_c__dy_clnk_func(
         gamma_vec: npt.NDArray[np.float64],
         gamma: float,
+        n: float,
         kappa_n: float,
         zeta_n_char: float,
         gamma_pade_to_bergstrom_crit: float,
@@ -1218,6 +1219,7 @@ def dw_c__dy_clnk_func(
     Args:
         gamma_vec (npt.NDArray[np.float64]): Absolute/Equilibrium chain stretch vector.
         gamma (float): Absolute/Equilibrium chain stretch.
+        n (float): Number of chain segments.
         kappa_n (float): Nondimensional segment stiffness.
         zeta_n_char (float): Nondimensional characteristic segment potential energy scale.
         gamma_pade_to_bergstrom_crit (float): Pade-to-Bergstrom critical absolute/equilibrium segment stretch.
@@ -1633,7 +1635,7 @@ def p_n_sur_hat_func(
 
 def p_c_sur_hat_func(
         gamma_n_hat: npt.ArrayLike,
-        n: npt.ArrayLike,
+        n: float,
         kappa_n: float,
         zeta_n_char: float,
         gamma_n_pade_to_bergstrom_crit: float,
@@ -1647,7 +1649,7 @@ def p_c_sur_hat_func(
 
     Args:
         gamma_n_hat (npt.ArrayLike): Applied segment stretch.
-        n (npt.ArrayLike): Number of chain segments.
+        n (float): Number of chain segments.
         kappa_n (float): Nondimensional segment stiffness.
         zeta_n_char (float): Nondimensional characteristic segment potential energy scale.
         gamma_n_pade_to_bergstrom_crit (float): Pade-to-Bergstrom critical segment stretch.
@@ -1666,7 +1668,7 @@ def p_c_sur_hat_func(
 
 def p_c_sci_hat_func(
         gamma_n_hat: npt.ArrayLike,
-        n: npt.ArrayLike,
+        n: float,
         kappa_n: float,
         zeta_n_char: float,
         gamma_n_pade_to_bergstrom_crit: float,
@@ -1680,7 +1682,7 @@ def p_c_sci_hat_func(
 
     Args:
         gamma_n_hat (npt.ArrayLike): Applied segment stretch.
-        n (npt.ArrayLike): Number of chain segments.
+        n (float): Number of chain segments.
         kappa_n (float): Nondimensional segment stiffness.
         zeta_n_char (float): Nondimensional characteristic segment potential energy scale.
         gamma_n_pade_to_bergstrom_crit (float): Pade-to-Bergstrom critical segment stretch.

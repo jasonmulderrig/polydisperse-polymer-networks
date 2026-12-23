@@ -3,18 +3,18 @@ import numpy.typing as npt
 
 def uniaxial_F_func(
         lmbda: float) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
-    """Deformation gradient and the associated principal stretch matrix
+    """Deformation gradient and the associated principal stretch tensor
     in the case of uniaxial deformation.
 
     This function returns the deformation gradient and the associated
-    principal stretch matrix in the case of uniaxial deformation.
+    principal stretch tensor in the case of uniaxial deformation.
 
     Args:
         lmbda (float): Uniaxial stretch state.
     
     Returns:
         tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]: 
-        Deformation gradient and the associated principal stretch matrix
+        Deformation gradient and the associated principal stretch tensor
         in the case of uniaxial deformation.
     
     """
@@ -24,18 +24,18 @@ def uniaxial_F_func(
 
 def simple_shear_F_func(
         s: float) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
-    """Deformation gradient and the associated principal stretch matrix
+    """Deformation gradient and the associated principal stretch tensor
     in the case of simple shear.
 
     This function returns the deformation gradient and the associated
-    principal stretch matrix in the case of simple shear.
+    principal stretch tensor in the case of simple shear.
 
     Args:
         s (float): Simple shear state.
     
     Returns:
         tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]: 
-        Deformation gradient and the associated principal stretch matrix
+        Deformation gradient and the associated principal stretch tensor
         in the case of simple shear.
     
     """
@@ -50,11 +50,11 @@ def simple_shear_F_func(
 def F_func(
         dfrmtn: str,
         x: float) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
-    """Deformation gradient and the associated principal stretch matrix,
+    """Deformation gradient and the associated principal stretch tensor,
     given some mode of deformation.
 
     This function returns the deformation gradient and the associated
-    principal stretch matrix, given some mode of deformation.
+    principal stretch tensor, given some mode of deformation.
 
     Args:
         dfrmtn (str): Called-for mode of deformation.
@@ -63,7 +63,7 @@ def F_func(
     Returns:
         tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]: 
         Deformation gradient and the associated principal stretch
-        matrix, given some mode of deformation.
+        tensor, given some mode of deformation.
     
     """
     if dfrmtn == "uniaxial": return uniaxial_F_func(x)
@@ -99,9 +99,9 @@ def principal_stretch_decomposition(
         F (npt.NDArray[np.float64]): Deformation gradient.
     
     Returns:
-        npt.NDArray[np.float64]: Principal stretch matrix and
-        associated rotation matrix that diagonalizes the right stretch
-        tensor to the principal stretch matrix.
+        npt.NDArray[np.float64]: Principal stretch tensor and
+        associated rotation tensor that diagonalizes the right stretch
+        tensor to the principal stretch tensor.
     
     """
     Lmdba_sqrd, P = np.linalg.eigh(C_func(F))

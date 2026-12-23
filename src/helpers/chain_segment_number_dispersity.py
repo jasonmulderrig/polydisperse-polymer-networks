@@ -55,7 +55,7 @@ def p_n_bimodal_func(
         distribution.
     
     """
-    assert n_min < n_max and p_min >= 0. and p_min <= 1.
+    assert n_min <= n_max and p_min >= 0. and p_min <= 1.
     return (
         p_min * unit_dirac_func(n, n_min)
         + (1.-p_min) * unit_dirac_func(n, n_max)
@@ -87,7 +87,7 @@ def p_n_trimodal_func(
     
     """
     assert (
-        n_min < n_mid and n_mid < n_max and p_min >= 0. and p_min <= 1. and
+        n_min <= n_mid and n_mid <= n_max and p_min >= 0. and p_min <= 1. and
         p_mid >= 0. and p_mid <= 1. and p_min + p_mid <= 1.
     )
     return (

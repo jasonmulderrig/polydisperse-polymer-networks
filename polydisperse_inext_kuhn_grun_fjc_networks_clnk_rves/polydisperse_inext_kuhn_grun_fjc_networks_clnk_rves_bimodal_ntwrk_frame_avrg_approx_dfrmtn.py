@@ -127,7 +127,7 @@ def main(cfg: DictConfig) -> None:
     b_clnks = np.empty_like(n_clnks)
     kappa_n_clnks = np.empty_like(n_clnks)
     zeta_n_char_clnks = np.empty_like(n_clnks)
-    w_c_dist_clnks = np.empty_like(n_clnks, dtype="U19")
+    w_c_dist_clnks = np.empty_like(n_clnks, dtype="U28")
     for chn_indx in np.ndindex(np.shape(n_clnks)):
         b_clnks[chn_indx] = cfg.topology.b
         kappa_n_clnks[chn_indx] = cfg.topology.kappa_n
@@ -315,11 +315,11 @@ def main(cfg: DictConfig) -> None:
                     + W_clnk_y_flucts_frame_avrg_approx_so3_quad
                 )
             
-                # Print statement tracking deformation
-                dfrmtn_protocol_class_str = dfrmtn_protocol_class[protocol_indx]
-                if dfrmtn_protocol_class_str == "uniaxial": dfrmtn_str = "lmbda"
-                elif dfrmtn_protocol_class_str == "simple_shear": dfrmtn_str = "s"
-                print("Frame averaging approximation, n_clnk = {}, {}, {}={}".format(n_clnks[clnk_indx], dfrmtn_protocol_class_str, dfrmtn_str, dfrmtn_arr[dfrmtn_step]))
+                # # Print statement tracking deformation
+                # dfrmtn_protocol_class_str = dfrmtn_protocol_class[protocol_indx]
+                # if dfrmtn_protocol_class_str == "uniaxial": dfrmtn_str = "lmbda"
+                # elif dfrmtn_protocol_class_str == "simple_shear": dfrmtn_str = "s"
+                # print("Frame averaging approximation, n_clnk = {}, {}, {}={}".format(n_clnks[clnk_indx], dfrmtn_protocol_class_str, dfrmtn_str, dfrmtn_arr[dfrmtn_step]))
     
     # Generate filenames and save data
     for protocol_indx in range(dfrmtn_protocol_num):

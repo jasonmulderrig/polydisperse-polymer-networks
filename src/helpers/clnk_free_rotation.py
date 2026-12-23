@@ -45,10 +45,10 @@ def monodisperse_regular_tetrahedral_4_chn_clnk_free_rot(
         F (npt.NDArray[np.float64]): Deformation gradient.
 
     Returns:
-        npt.NDArray[np.float64]: Optimal solution to the cross-link
-        rotation and cross-link junction position for the monodisperse
-        classical regular tetrahedral 4-chain cross-link structure RVE
-        in the free rotation limit.
+        tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]: Optimal
+        solution to the cross-link rotation and cross-link junction
+        position for the monodisperse classical regular tetrahedral
+        4-chain cross-link structure RVE in the free rotation limit.
     
     """
     _, P = principal_stretch_decomposition(F)
@@ -74,10 +74,10 @@ def monodisperse_regular_octahedral_6_chn_clnk_free_rot(
         F (npt.NDArray[np.float64]): Deformation gradient.
 
     Returns:
-        npt.NDArray[np.float64]: Optimal solution to the cross-link
-        rotation and cross-link junction position for the monodisperse
-        classical regular octahedral 6-chain cross-link structure RVE
-        in the free rotation limit.
+        tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]: Optimal
+        solution to the cross-link rotation and cross-link junction
+        position for the monodisperse classical regular octahedral
+        6-chain cross-link structure RVE in the free rotation limit.
     
     """
     return np.full_like(F, np.nan), monodisperse_y_clnk()
@@ -97,10 +97,10 @@ def monodisperse_cube_8_chn_clnk_free_rot(
         F (npt.NDArray[np.float64]): Deformation gradient.
 
     Returns:
-        npt.NDArray[np.float64]: Optimal solution to the cross-link
-        rotation and cross-link junction position for the monodisperse
-        classical cube 8-chain cross-link structure RVE in the free
-        rotation limit.
+        tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]: Optimal
+        solution to the cross-link rotation and cross-link junction
+        position for the monodisperse classical cube 8-chain cross-link
+        structure RVE in the free rotation limit.
     
     """
     _, P = principal_stretch_decomposition(F)
@@ -120,7 +120,7 @@ def gamma_monodisperse_clnk_free_rot(
     in the free rotation limit.
 
     Args:
-        Lmbda (npt.NDArray[np.float64]): Principal stretch matrix.
+        Lmbda (npt.NDArray[np.float64]): Principal stretch tensor.
         gamma_clnk_init (npt.NDArray[np.float64]): Initial absolute/equilibrium chain stretch for each chain in the cross-link structure RVE.
 
     Returns:
@@ -133,6 +133,91 @@ def gamma_monodisperse_clnk_free_rot(
     return (
         gamma_clnk_init[0] * np.sqrt(np.sum(np.power(Lmbda, 2))/3.)
         * np.ones(np.shape(gamma_clnk_init)[0])
+    )
+
+def core_monodisperse_clnk_free_rot(
+        eval_W_clnk_y_flucts: bool,
+        F: npt.NDArray[np.float64],
+        Lmbda: npt.NDArray[np.float64],
+        n_clnk: npt.NDArray[np.float64],
+        b_clnk: npt.NDArray[np.float64],
+        X_clnk: npt.NDArray[np.float64],
+        gamma_clnk_init: npt.NDArray[np.float64],
+        w_c_func_clnk: npt.NDArray[np.object_],
+        w_c_args_clnk: npt.NDArray[np.object_],
+        d2w_c__dy_clnk_dy_clnk_func_clnk: npt.NDArray[np.object_],
+        d2w_c__dy_clnk_dy_clnk_args_clnk: npt.NDArray[np.object_],
+        w_c_dfrmtn_func_clnk: npt.NDArray[np.object_],
+        w_c_dfrmtn_args_clnk: npt.NDArray[np.object_]) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], float, npt.NDArray[np.float64], float, float]:
+    """Monodisperse cross-link structure RVE mechanical response in the
+    free rotation limit.
+
+    This function determines the mechanical response of a monodisperse
+    cross-link structure RVE in the free rotation limit.
+
+    Args:
+        eval_W_clnk_y_flucts (bool): Boolean indicating if the nondimensional cross-link junction fluctuation free energy ought to be calculated (if True) or not (if False).
+        F (npt.NDArray[np.float64]): Deformation gradient.
+        Lmbda (npt.NDArray[np.float64]): Principal stretch tensor of the deformation gradient.
+        n_clnk (npt.NDArray[np.float64]): Number of chain segments for each chain in the cross-link structure RVE.
+        b_clnk (npt.NDArray[np.float64]): Chain segment and/or cross-linker diameter for each chain in the cross-link structure RVE.
+        X_clnk (npt.NDArray[np.float64]): Initial chain end position for each chain in the cross-link structure RVE.
+        gamma_clnk_init (npt.NDArray[np.float64]): Initial absolute/equilibrium chain stretch for each chain in the cross-link structure RVE.
+        w_c_func_clnk (npt.NDArray[np.object_]): Nondimensional polymer chain free energy function for each chain in the cross-link structure RVE.
+        w_c_args_clnk (npt.NDArray[np.object_]): The arguments needed for the nondimensional polymer chain free energy function (beyond the absolute/equilibrium chain stretch gamma and the number of chain segments n) for each chain in the cross-link structure RVE.
+        d2w_c__dy_clnk_dy_clnk_func_clnk (npt.NDArray[np.object_]): Nondimensional second derivative of the polymer chain free energy with respect to the cross-link junction position function for each chain in the cross-link structure RVE.
+        d2w_c__dy_clnk_dy_clnk_args_clnk (npt.NDArray[np.object_]): The arguments needed for the nondimensional second derivative of the polymer chain free energy with respect to the cross-link junction position function (beyond the absolute/equilibrium chain stretch vector gamma_vec, the absolute/equilibrium chain stretch gamma, and the number of chain segments n) for each chain in the cross-link structure RVE.
+        w_c_dfrmtn_func_clnk (npt.NDArray[np.object_]): Nondimensional polymer chain deformation free energy function for each chain in the cross-link structure RVE.
+        w_c_dfrmtn_args_clnk (npt.NDArray[np.object_]): The arguments needed for the nondimensional polymer chain deformation free energy function (beyond the absolute/equilibrium chain stretch gamma and the number of chain segments n) for each chain in the cross-link structure RVE.
+    
+    Returns:
+        tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], float, npt.NDArray[np.float64], float, float]:
+        Optimal monodisperse cross-link rotation, optimal monodisperse
+        cross-link junction position, distance between the origin and
+        the optimal monodisperse cross-link junction position,
+        absolute/equilibrium chain stretch for each chain in the
+        monodisperse cross-link, nondimensional monodisperse cross-link
+        polymer chain free energy, and nondimensional monodisperse
+        cross-link junction fluctuation free energy.
+    
+    """
+    # Gather the cross-link rotation and cross-link junction position
+    k_num = np.shape(n_clnk)[0]
+    if k_num == 4:
+        Q_clnk_star, y_clnk_star = (
+            monodisperse_regular_tetrahedral_4_chn_clnk_free_rot(F)
+        )
+    elif k_num == 6:
+        Q_clnk_star, y_clnk_star = (
+            monodisperse_regular_octahedral_6_chn_clnk_free_rot(F)
+        )
+    elif k_num == 8:
+        Q_clnk_star, y_clnk_star = monodisperse_cube_8_chn_clnk_free_rot(F)
+    y_clnk_star_norm = np.linalg.norm(y_clnk_star)
+    
+    # Gather the absolute/equilibrium chain stretch for each chain
+    gamma_clnk_star = gamma_monodisperse_clnk_free_rot(Lmbda, gamma_clnk_init)
+    
+    # Calculate the nondimensional cross-link chain free energy
+    W_clnk_chns_star = W_clnk_chns_func(
+        gamma_clnk_star, n_clnk, w_c_func_clnk, w_c_args_clnk,
+        w_c_dfrmtn_func_clnk, w_c_dfrmtn_args_clnk)
+    
+    # If called for, calculate the nondimensional cross-link junction
+    # fluctuation free energy
+    W_clnk_y_flucts_star = 0.
+    if eval_W_clnk_y_flucts:
+        # Calculate the absolute/equilibrium chain stretch vector for
+        # each chain
+        gamma_vec_clnk_star = gamma_vec_clnk_func(
+            False, F, X_clnk, Q_clnk_star, y_clnk_star, n_clnk, b_clnk)
+        W_clnk_y_flucts_star = W_clnk_y_flucts_func(
+            gamma_vec_clnk_star, gamma_clnk_star, n_clnk, b_clnk,
+            d2w_c__dy_clnk_dy_clnk_func_clnk, d2w_c__dy_clnk_dy_clnk_args_clnk)
+
+    return (
+        Q_clnk_star, y_clnk_star, y_clnk_star_norm, gamma_clnk_star,
+        W_clnk_chns_star, W_clnk_y_flucts_star
     )
 
 def monodisperse_clnk_free_rot(
@@ -159,6 +244,7 @@ def monodisperse_clnk_free_rot(
     Args:
         eval_W_clnk_y_flucts (bool): Boolean indicating if the nondimensional cross-link junction fluctuation free energy ought to be calculated (if True) or not (if False).
         F (npt.NDArray[np.float64]): Deformation gradient.
+        Lmbda (npt.NDArray[np.float64]): Principal stretch tensor of the deformation gradient.
         n_clnk (npt.NDArray[np.float64]): Number of chain segments for each chain in the cross-link structure RVE.
         b_clnk (npt.NDArray[np.float64]): Chain segment and/or cross-linker diameter for each chain in the cross-link structure RVE.
         X_clnk (npt.NDArray[np.float64]): Initial chain end position for each chain in the cross-link structure RVE.
@@ -178,7 +264,7 @@ def monodisperse_clnk_free_rot(
         the optimal monodisperse cross-link junction position,
         absolute/equilibrium chain stretch for each chain in the
         monodisperse cross-link, nondimensional monodisperse cross-link
-        polymer chain free energy, nondimensional monodisperse
+        polymer chain free energy, and nondimensional monodisperse
         cross-link junction fluctuation free energy.
     
     """
@@ -250,43 +336,11 @@ def monodisperse_clnk_free_rot(
         )
         raise ValueError(error_str)
     
-    # Gather the cross-link junction position and cross-link rotation
-    if k_num == 4:
-        Q_clnk_star, y_clnk_star = (
-            monodisperse_regular_tetrahedral_4_chn_clnk_free_rot(F)
-        )
-    elif k_num == 6:
-        Q_clnk_star, y_clnk_star = (
-            monodisperse_regular_octahedral_6_chn_clnk_free_rot(F)
-        )
-    elif k_num == 8:
-        Q_clnk_star, y_clnk_star = monodisperse_cube_8_chn_clnk_free_rot(F)
-    y_clnk_star_norm = np.linalg.norm(y_clnk_star)
-    
-    # Gather the absolute/equilibrium chain stretch for each chain
-    gamma_clnk_star = gamma_monodisperse_clnk_free_rot(Lmbda, gamma_clnk_init)
-    
-    # Calculate the nondimensional cross-link chain free energy
-    W_clnk_chns_star = W_clnk_chns_func(
-        gamma_clnk_star, n_clnk, w_c_func_clnk, w_c_args_clnk,
+    return core_monodisperse_clnk_free_rot(
+        eval_W_clnk_y_flucts, F, Lmbda, n_clnk, b_clnk, X_clnk, gamma_clnk_init,
+        w_c_func_clnk, w_c_args_clnk,
+        d2w_c__dy_clnk_dy_clnk_func_clnk, d2w_c__dy_clnk_dy_clnk_args_clnk,
         w_c_dfrmtn_func_clnk, w_c_dfrmtn_args_clnk)
-    
-    # If called for, calculate the nondimensional cross-link junction
-    # fluctuation free energy
-    W_clnk_y_flucts_star = 0.
-    if eval_W_clnk_y_flucts:
-        # Calculate the absolute/equilibrium chain stretch vector for
-        # each chain
-        gamma_vec_clnk_star = gamma_vec_clnk_func(
-            False, F, X_clnk, Q_clnk_star, y_clnk_star, n_clnk, b_clnk)
-        W_clnk_y_flucts_star = W_clnk_y_flucts_func(
-            gamma_vec_clnk_star, gamma_clnk_star, n_clnk, b_clnk,
-            d2w_c__dy_clnk_dy_clnk_func_clnk, d2w_c__dy_clnk_dy_clnk_args_clnk)
-
-    return (
-        Q_clnk_star, y_clnk_star, y_clnk_star_norm, gamma_clnk_star,
-        W_clnk_chns_star, W_clnk_y_flucts_star
-    )
 
 def W_clnk_chns_free_rot(
         omega_clnk_y_clnk: npt.NDArray[np.float64],
@@ -386,7 +440,7 @@ def clnk_free_rot_cnstrnd_mnmztn(
         the origin and the optimal cross-link junction position,
         absolute/equilibrium chain stretch for each chain in the
         cross-link, nondimensional cross-link polymer chain free energy,
-        nondimensional cross-link junction fluctuation free energy.
+        and nondimensional cross-link junction fluctuation free energy.
     
     """
     # Gather the (deformed) cross-link convex hull
@@ -530,14 +584,14 @@ def inext_gaussian_fjc_tilde_delta_clnk_regular_tetrahedral_4_chn_clnk_free_rot_
     approximation.
 
     Args:
-        Lmbda (npt.NDArray[np.float64]): Principal stretch matrix.
+        Lmbda (npt.NDArray[np.float64]): Principal stretch tensor.
         n_clnk (npt.NDArray[np.float64]): Number of chain segments for each chain in the cross-link structure RVE.
         b_clnk (npt.NDArray[np.float64]): Chain segment and/or cross-linker diameter for each chain in the cross-link structure RVE.
     
     Returns:
         tuple[npt.NDArray[np.float64], float, npt.NDArray[np.float64], float]:
         Rodrigues vector perturbation, norm of the Rodrigues vector
-        perturbation, cross-link junction position perturbation,
+        perturbation, cross-link junction position perturbation, and
         distance between the origin and the cross-link junction position
         perturbation.
     
@@ -781,14 +835,14 @@ def inext_gaussian_fjc_tilde_delta_clnk_cube_8_chn_clnk_free_rot_general_approx_
     free rotation limit, as evaluated via closed-form approximation.
 
     Args:
-        Lmbda (npt.NDArray[np.float64]): Principal stretch matrix.
+        Lmbda (npt.NDArray[np.float64]): Principal stretch tensor.
         n_clnk (npt.NDArray[np.float64]): Number of chain segments for each chain in the cross-link structure RVE.
         b_clnk (npt.NDArray[np.float64]): Chain segment and/or cross-linker diameter for each chain in the cross-link structure RVE.
     
     Returns:
         tuple[npt.NDArray[np.float64], float, npt.NDArray[np.float64], float]:
         Rodrigues vector perturbation, norm of the Rodrigues vector
-        perturbation, cross-link junction position perturbation,
+        perturbation, cross-link junction position perturbation, and
         distance between the origin and the cross-link junction position
         perturbation.
     
@@ -1064,6 +1118,103 @@ def inext_gaussian_fjc_tilde_delta_clnk_cube_8_chn_clnk_free_rot_general_approx_
         tilde_delta_y_clnk, tilde_delta_y_clnk_norm
     )
 
+def core_clnk_free_rot_approx(
+        eval_W_clnk_y_flucts: bool,
+        F: npt.NDArray[np.float64],
+        n_clnk: npt.NDArray[np.float64],
+        b_clnk: npt.NDArray[np.float64],
+        X_clnk: npt.NDArray[np.float64],
+        w_c_func_clnk: npt.NDArray[np.object_],
+        w_c_args_clnk: npt.NDArray[np.object_],
+        d2w_c__dy_clnk_dy_clnk_func_clnk: npt.NDArray[np.object_],
+        d2w_c__dy_clnk_dy_clnk_args_clnk: npt.NDArray[np.object_],
+        w_c_dfrmtn_func_clnk: npt.NDArray[np.object_],
+        w_c_dfrmtn_args_clnk: npt.NDArray[np.object_]) -> tuple[npt.NDArray[np.float64], float, npt.NDArray[np.float64], float, npt.NDArray[np.float64], float, float]:
+    """Cross-link structure RVE mechanical response in the free rotation
+    limit for a particular cross-link structure, as evaluated via
+    closed-form approximation.
+
+    This function determines the mechanical response of a cross-link
+    structure RVE in the free rotation limit for a particular cross-link
+    structure, as evaluated via closed-form approximation.
+
+    Args:
+        eval_W_clnk_y_flucts (bool): Boolean indicating if the nondimensional cross-link junction fluctuation free energy ought to be calculated (if True) or not (if False).
+        F (npt.NDArray[np.float64]): Deformation gradient.
+        n_clnk (npt.NDArray[np.float64]): Number of chain segments for each chain in each cross-link structure RVE.
+        b_clnk (npt.NDArray[np.float64]): Chain segment and/or cross-linker diameter for each chain in each cross-link structure RVE.
+        X_clnk (npt.NDArray[np.float64]): Initial chain end position for each chain in the cross-link structure RVE.
+        w_c_func_clnk (npt.NDArray[np.object_]): Nondimensional polymer chain free energy function for each chain in the cross-link structure RVE.
+        w_c_args_clnk (npt.NDArray[np.object_]): The arguments needed for the nondimensional polymer chain free energy function (beyond the absolute/equilibrium chain stretch gamma and the number of chain segments n) for each chain in the cross-link structure RVE.
+        d2w_c__dy_clnk_dy_clnk_func_clnk (npt.NDArray[np.object_]): Nondimensional second derivative of the polymer chain free energy with respect to the cross-link junction position function for each chain in the cross-link structure RVE.
+        d2w_c__dy_clnk_dy_clnk_args_clnk (npt.NDArray[np.object_]): The arguments needed for the nondimensional second derivative of the polymer chain free energy with respect to the cross-link junction position function (beyond the absolute/equilibrium chain stretch vector gamma_vec, the absolute/equilibrium chain stretch gamma, and the number of chain segments n) for each chain in the cross-link structure RVE.
+        w_c_dfrmtn_func_clnk (npt.NDArray[np.object_]): Nondimensional polymer chain deformation free energy function for each chain in the cross-link structure RVE.
+        w_c_dfrmtn_args_clnk (npt.NDArray[np.object_]): The arguments needed for the nondimensional polymer chain deformation free energy function (beyond the absolute/equilibrium chain stretch gamma and the number of chain segments n) for each chain in the cross-link structure RVE.
+    
+    Returns:
+        tuple[npt.NDArray[np.float64], float, npt.NDArray[np.float64], float, npt.NDArray[np.float64], float, float]:
+        Rodrigues vector perturbation describing the cross-link
+        rotation, norm of the Rodrigues vector perturbation describing
+        the cross-link rotation, optimal cross-link junction position
+        perturbation, distance between the origin and the optimal
+        cross-link junction position perturbation, absolute/equilibrium
+        chain stretch for each chain in each cross-link structure RVE,
+        nondimensional cross-link polymer chain free energy, and
+        nondimensional cross-link junction fluctuation free energy.
+    
+    """
+    # Concisely represent the deformation gradient of incompressible
+    # deformation
+    Lmbda, _ = principal_stretch_decomposition(F)
+    lmbda_0, lmbda_1, _ = Lmbda
+    F_Lmbda = np.diag(np.asarray([lmbda_0, lmbda_1, 1./(lmbda_0*lmbda_1)]))
+
+    # Gather the optimal solution to the cross-link rotation and
+    # cross-link junction position; calculate the Rodrigues vector
+    # perturbation and the cross-link junction position perturbation
+    k_num = np.shape(n_clnk)[0]
+    if k_num == 4:
+        Q_clnk_m, y_clnk_m = (
+            monodisperse_regular_tetrahedral_4_chn_clnk_free_rot(F)
+        )
+        (tilde_delta_omega_clnk, tilde_delta_omega_clnk_norm, tilde_delta_y_clnk,
+         tilde_delta_y_clnk_norm) = (
+            inext_gaussian_fjc_tilde_delta_clnk_regular_tetrahedral_4_chn_clnk_free_rot_general_approx_components(
+                Lmbda, n_clnk, b_clnk)
+        )
+    elif k_num == 8:
+        Q_clnk_m, y_clnk_m = monodisperse_cube_8_chn_clnk_free_rot(F)
+        (tilde_delta_omega_clnk, tilde_delta_omega_clnk_norm, tilde_delta_y_clnk,
+         tilde_delta_y_clnk_norm) = (
+            inext_gaussian_fjc_tilde_delta_clnk_cube_8_chn_clnk_free_rot_general_approx_components(
+                Lmbda, n_clnk, b_clnk)
+        )
+    
+    # Calculate the nondimensional cross-link chain free energy
+    gamma_clnk = gamma_approx_clnk_func(
+        F_Lmbda, X_clnk, Q_clnk_m, y_clnk_m,
+        Q_axis_angle(tilde_delta_omega_clnk), tilde_delta_y_clnk, n_clnk, b_clnk)
+    W_clnk_chns = W_clnk_chns_func(
+        gamma_clnk, n_clnk, w_c_func_clnk, w_c_args_clnk,
+        w_c_dfrmtn_func_clnk, w_c_dfrmtn_args_clnk)
+    
+    # If called for, calculate the nondimensional cross-link junction
+    # fluctuation free energy
+    W_clnk_y_flucts = 0.
+    if eval_W_clnk_y_flucts:
+        gamma_vec_clnk = gamma_approx_vec_clnk_func(
+            F_Lmbda, X_clnk, Q_clnk_m, y_clnk_m,
+            Q_axis_angle(tilde_delta_omega_clnk), tilde_delta_y_clnk, n_clnk,
+            b_clnk)
+        W_clnk_y_flucts = W_clnk_y_flucts_func(
+            gamma_vec_clnk, gamma_clnk, n_clnk, b_clnk,
+            d2w_c__dy_clnk_dy_clnk_func_clnk, d2w_c__dy_clnk_dy_clnk_args_clnk)
+
+    return (
+        tilde_delta_omega_clnk, tilde_delta_omega_clnk_norm, tilde_delta_y_clnk,
+        tilde_delta_y_clnk_norm, gamma_clnk, W_clnk_chns, W_clnk_y_flucts
+    )
+
 def clnk_free_rot_approx(
         eval_W_clnk_y_flucts: bool,
         use_inext_gaussian_fjc_delta_clnk: bool,
@@ -1090,7 +1241,7 @@ def clnk_free_rot_approx(
         use_inext_gaussian_fjc_delta_clnk (bool): Boolean indicating if the inextensible Gaussian FJC model ought to be used to calculate the optimal cross-link junction position perturbation.
         F (npt.NDArray[np.float64]): Deformation gradient.
         n_clnks_geo_isomrphc_set (npt.NDArray[np.float64]): Number of chain segments for each chain in each cross-link structure RVE in the geometrically isomorphic set of cross-link structures.
-        n_clnks_geo_isomrphc_set (npt.NDArray[np.float64]): Chain segment and/or cross-linker diameter for each chain in each cross-link structure RVE in the geometrically isomorphic set of cross-link structures.
+        b_clnks_geo_isomrphc_set (npt.NDArray[np.float64]): Chain segment and/or cross-linker diameter for each chain in each cross-link structure RVE in the geometrically isomorphic set of cross-link structures.
         X_clnks_geo_isomrphc_set (npt.NDArray[np.float64]): Initial chain end position for each chain in the cross-link structure RVE in the geometrically isomorphic set of cross-link structures.
         y_clnks_init_geo_isomrphc_set (npt.NDArray[np.float64]): Initial cross-link junction position for each cross-link structure RVE in the geometrically isomorphic set of cross-link structures.
         w_c_func_clnks_geo_isomrphc_set (npt.NDArray[np.object_]): Nondimensional polymer chain free energy function for each chain in the cross-link structure RVE in the geometrically isomorphic set of cross-link structures.
@@ -1128,7 +1279,7 @@ def clnk_free_rot_approx(
         origin and the optimal cross-link junction position
         perturbation, minimal/optimal absolute/equilibrium chain stretch
         for each chain in the cross-link, minimal/optimal nondimensional
-        cross-link polymer chain free energy, minimal/optimal
+        cross-link polymer chain free energy, and minimal/optimal
         nondimensional cross-link junction fluctuation free energy.
     
     """
@@ -1181,15 +1332,6 @@ def clnk_free_rot_approx(
             + "inextensible Gaussian FJC."
         )
         raise ValueError(error_str)
-    if k_num == 4:
-        Q_clnk_m, y_clnk_m = (
-            monodisperse_regular_tetrahedral_4_chn_clnk_free_rot(F)
-        )
-    elif k_num == 8:
-        Q_clnk_m, y_clnk_m = monodisperse_cube_8_chn_clnk_free_rot(F)
-    Lmbda, _ = principal_stretch_decomposition(F)
-    lmbda_0, lmbda_1, _ = Lmbda
-    F_Lmbda = np.diag(np.asarray([lmbda_0, lmbda_1, 1./(lmbda_0*lmbda_1)]))
     tilde_delta_omega_clnks_geo_isomrphc_set = np.zeros((clnks_num, 3))
     tilde_delta_omega_clnk_norm_clnks_geo_isomrphc_set = np.zeros(clnks_num)
     tilde_delta_y_clnks_geo_isomrphc_set = np.zeros((clnks_num, 3))
@@ -1201,50 +1343,19 @@ def clnk_free_rot_approx(
     # Evaluate the mechanical response of each cross-link structure RVE
     # in the geometrically isomorphic set of cross-link structures
     for clnk_indx in range(clnks_num):
-        n_clnk = n_clnks_geo_isomrphc_set[clnk_indx]
-        b_clnk = b_clnks_geo_isomrphc_set[clnk_indx]
-        X_clnk = X_clnks_geo_isomrphc_set[clnk_indx]
-        
-        # For each cross-link structure in the geometrically isomorphic
-        # set, calculate the Rodrigues vector perturbation and the
-        # cross-link junction position perturbation
-        if k_num == 4:
-            (tilde_delta_omega_clnk, tilde_delta_omega_clnk_norm,
-             tilde_delta_y_clnk, tilde_delta_y_clnk_norm) = (
-                inext_gaussian_fjc_tilde_delta_clnk_regular_tetrahedral_4_chn_clnk_free_rot_general_approx_components(
-                    Lmbda, n_clnk, b_clnk)
-            )
-        elif k_num == 8:
-            (tilde_delta_omega_clnk, tilde_delta_omega_clnk_norm,
-             tilde_delta_y_clnk, tilde_delta_y_clnk_norm) = (
-                inext_gaussian_fjc_tilde_delta_clnk_cube_8_chn_clnk_free_rot_general_approx_components(
-                    Lmbda, n_clnk, b_clnk)
-            )
-        
-        # Calculate the nondimensional cross-link chain free energy
-        gamma_clnk = gamma_approx_clnk_func(
-            F_Lmbda, X_clnk, Q_clnk_m, y_clnk_m,
-            Q_axis_angle(tilde_delta_omega_clnk), tilde_delta_y_clnk,
-            n_clnk, b_clnk)
-        W_clnk_chns = W_clnk_chns_func(
-            gamma_clnk, n_clnk, w_c_func_clnks_geo_isomrphc_set[clnk_indx],
-            w_c_args_clnks_geo_isomrphc_set[clnk_indx],
-            w_c_dfrmtn_func_clnks_geo_isomrphc_set[clnk_indx],
-            w_c_dfrmtn_args_clnks_geo_isomrphc_set[clnk_indx])
-        
-        # If called for, calculate the nondimensional cross-link
-        # junction fluctuation free energy
-        W_clnk_y_flucts = 0.
-        if eval_W_clnk_y_flucts:
-            gamma_vec_clnk = gamma_approx_vec_clnk_func(
-                F_Lmbda, X_clnk, Q_clnk_m, y_clnk_m,
-                Q_axis_angle(tilde_delta_omega_clnk), tilde_delta_y_clnk,
-                n_clnk, b_clnk)
-            W_clnk_y_flucts = W_clnk_y_flucts_func(
-                gamma_vec_clnk, gamma_clnk, n_clnk,
+        (tilde_delta_omega_clnk, tilde_delta_omega_clnk_norm, tilde_delta_y_clnk,
+         tilde_delta_y_clnk_norm, gamma_clnk, W_clnk_chns, W_clnk_y_flucts) = (
+            core_clnk_free_rot_approx(
+                eval_W_clnk_y_flucts, F, n_clnks_geo_isomrphc_set[clnk_indx],
+                b_clnks_geo_isomrphc_set[clnk_indx],
+                X_clnks_geo_isomrphc_set[clnk_indx],
+                w_c_func_clnks_geo_isomrphc_set[clnk_indx],
+                w_c_args_clnks_geo_isomrphc_set[clnk_indx],
                 d2w_c__dy_clnk_dy_clnk_func_clnks_geo_isomrphc_set[clnk_indx],
-                d2w_c__dy_clnk_dy_clnk_args_clnks_geo_isomrphc_set[clnk_indx])
-        
+                d2w_c__dy_clnk_dy_clnk_args_clnks_geo_isomrphc_set[clnk_indx],
+                w_c_dfrmtn_func_clnks_geo_isomrphc_set[clnk_indx],
+                w_c_dfrmtn_args_clnks_geo_isomrphc_set[clnk_indx])
+        )
         # Store the mechanical response of each cross-link structure
         tilde_delta_omega_clnks_geo_isomrphc_set[clnk_indx] = (
             tilde_delta_omega_clnk

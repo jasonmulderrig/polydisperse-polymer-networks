@@ -204,7 +204,7 @@ def geometrically_isomorphic_set_clnks_from_clnk_assembly(
 
                 # Test if the unique permuted cross-link structure is
                 # geometrically isomorphic to the canonical cross-link
-                # structure; if true, then add the it to the set
+                # structure; if true, then add it to the set
                 if is_geometrically_isomorphic(clnk_geo_isomrphc_set_graph, clnk_prmttn_graph):
                     n_clnks_geo_isomrphc_set = np.vstack(
                         (n_clnks_geo_isomrphc_set, np.atleast_2d(n_clnk_prmttn)))
@@ -224,10 +224,10 @@ def geometrically_isomorphic_set_clnks_from_clnks_assembly(
     geometrically isomorphic sets.
 
     Args:
-        n_clnks (npt.NDArray[np.float64]): Number of chain segments for each chain each provided cross-link structure RVE.
+        n_clnks (npt.NDArray[np.float64]): Number of chain segments for each chain in each provided cross-link structure RVE.
         p_n_k_clnks (npt.NDArray[np.float64]): Probability of occurance for each provided cross-link structure RVE.
-        y_clnk_init (npt.NDArray[np.float64]): Initial cross-link junction position for the cross-link structure RVE.
-        X_clnk (npt.NDArray[np.float64]): Initial chain end position for each chain in the cross-link structure RVE.
+        y_clnk_init (npt.NDArray[np.float64]): Initial cross-link junction position for the cross-link structure RVEs.
+        X_clnk (npt.NDArray[np.float64]): Initial chain end position for each chain in the cross-link structure RVEs.
     
     Returns:
         tuple[list[npt.NDArray[np.float64]], list[npt.NDArray[np.float64]]]:
@@ -330,7 +330,7 @@ def geometrically_isomorphic_set_clnks_symmetric_under_chain_permutation_assembl
     Args:
         n (npt.NDArray[np.float64]): Salient chain segment numbers.
         p_n (npt.NDArray[np.float64]): Polymer chain segment number probability distribution.
-        X_hat_clnk (npt.NDArray[np.float64]): Initial unit chain end position for each chain in the cross-link structure RVE.
+        X_hat_clnk (npt.NDArray[np.float64]): Initial unit chain end position for each chain in the cross-link structure RVEs.
     
     Returns:
         tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:

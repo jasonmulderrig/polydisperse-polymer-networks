@@ -100,12 +100,12 @@ def crosslinked_polydisperse_end_linked_polymer_network_universe(
     # Polymer chain segment number in each chain, as integer values
     # (calculated as the ceiling of the provided polymer chain segment
     # numbers)
-    n_chns = rng.choice(np.ceil(n, dtype=int), size=em, p=p_n)
+    n_chns = rng.choice(np.ceil(n).astype(int), size=em, p=p_n)
 
     # Polymer chain segment particles in each chain, as integer values,
     # assuming that the provided polymer chain segment number refers to
     # that for precursor chains prior to cross-linking
-    nu_chns = n_chns + 1
+    nu_chns = n_chns - 1
     assert np.all(np.greater_equal(nu_chns, 1))
 
     # Number of polymer chain segment particles
@@ -152,21 +152,15 @@ def crosslinked_polydisperse_end_linked_polymer_network_universe(
 
 def crosslinked_polydisperse_end_linked_phantom_polymer_network(
         polymer_comp: str,
-        universe: Universe) -> tuple[float, float, npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.float64]]:
+        universe: Universe) -> tuple[float, float, npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
     """Cross-linked polydisperse end-linked phantom polymer network.
 
-    This function generates a cross-linked polydisperse end-linked
-    phantom polymer network, and returns a set of parameters that
-    captures the salient characteristics of this phantom polymer network
-    representation.
-
+    This function takes in a cross-linked polydisperse end-linked
+    polymer network, deduces its phantom polymer network representation,
+    and returns a set of descriptors capturing the salient
+    characteristics of this phantom polymer network representation.
     Polymer chain segments are denoted as type 1, and crosslinkers are
-    denoted as type 2. The phantom polymer chains that remain fully in
-    the simulation box are called core chains and are denoted as type 1
-    (which necessarily includes all primary loop chains), and phantom
-    polymer chains that cross the periodic boundary of the simulation
-    box are called periodic boundary crossing chains and are denoted as
-    type 2.
+    denoted as type 2.
 
     Args:
         polymer_comp (str): Polymer name.
@@ -182,10 +176,10 @@ def crosslinked_polydisperse_end_linked_phantom_polymer_network(
         en_core_nodes int entries of the type of each node in the
         phantom polymer network, 2D array with (em_chns_with_clnks, 2)
         int entries corresponding to the phantom polymer chains/edges
-        array, 1D array with em_chns_with_clnks int entries of the
-        phantom polymer chain type, 1D array with em_chns_with_clnks
-        float entries of the number of chain segments in each phantom
-        polymer chain.
+        array, 2D array with (em_chns_with_clnks, 3) float entries of
+        the phantom polymer chain end-to-end vector components, 1D array
+        with em_chns_with_clnks float entries of the number of chain
+        segments in each phantom polymer chain.
 
     """
     # Establish chemical cross-linkers as type 2
@@ -199,12 +193,12 @@ def crosslinked_polydisperse_end_linked_phantom_polymer_network(
     L = universe.get_box().get_l() # nm, nm, nm
     assert np.allclose(L, L[0]*np.ones(3))
 
-    # Get atoms/particles from the polymer network universe. Note that
-    # the atom ids here are 1-indexed, not 0-indexed!
+    # Get atoms/particles from the polymer network universe. Atom ids
+    # are 1-indexed.
     atoms = universe.get_atoms()
     
-    # Get polymer chains with cross-linkers from the polymer network
-    # universe
+    # Get polymer chains connected to at least one cross-linker from the
+    # polymer network universe
     chns_with_clnks = universe.get_chains_with_crosslinker(clnkr_type)
     em_chns_with_clnks = len(chns_with_clnks)
     em = 0
@@ -213,10 +207,10 @@ def crosslinked_polydisperse_end_linked_phantom_polymer_network(
     
     # Initialize polymer chain arrays
     conn_chns = np.empty((em, 2), dtype=int)
-    conn_chns_type = np.empty(em, dtype=int)
+    r_chns = np.empty((em, 3))
     n_chns = np.empty(em)
 
-    # Assess each polymer chain (with cross-linkers)
+    # Assess each polymer chain connected to at least one cross-linker
     chn_indx = 0
     for indx in range(em_chns_with_clnks):
         chn = chns_with_clnks[indx]
@@ -227,16 +221,12 @@ def crosslinked_polydisperse_end_linked_phantom_polymer_network(
             conn_chns[chn_indx, 0] = chn_ends[0].get_id() # 1-indexed
             conn_chns[chn_indx, 1] = chn_ends[1].get_id() # 1-indexed
 
-            # Chain/Edge type: core versus periodic boundary crossing
-            if chn.get_strand_type() == MoleculeType.PRIMARY_LOOP:
-                # Primary loop chains are always core chains/edges
-                conn_chns_type[chn_indx] = 1
-            else:
-                # Assess if the non-primary loop chain crosses the
-                # periodic boundary, or not
-                chn_atoms = chn.get_atoms_lined_up(
-                    crosslinker_type=clnkr_type, close_loop=True)
-                chn_atom_coord = chn_atoms[0].get_coordinates()
+            # End-to-end chain vector (crossing periodic boundaries),
+            # directed from initial atom to final atom
+            chn_atoms = chn.get_atoms_lined_up(
+                crosslinker_type=clnkr_type, close_loop=True)
+            r_chn = np.zeros(3)
+            if chn.get_strand_type() != MoleculeType.PRIMARY_LOOP:
                 for chn_atom_indx in range(len(chn_atoms)-1):
                     chn_atom_0_coord = mic_func(
                         chn_atoms[chn_atom_indx].get_coordinates(), L)
@@ -244,22 +234,16 @@ def crosslinked_polydisperse_end_linked_phantom_polymer_network(
                         chn_atoms[chn_atom_indx+1].get_coordinates(), L)
                     chn_atom_1_pb_coord, _ = core_pb_edge_id(
                         chn_atom_0_coord, chn_atom_1_coord, L)
-                    bond_vec = chn_atom_1_pb_coord - chn_atom_0_coord
-                    chn_atom_coord += bond_vec
-
-                # Check if the chain is in the core box, or not
-                if np.all(np.logical_and(np.greater_equal(chn_atom_coord, np.zeros(3)), np.less(chn_atom_coord, L))):
-                    conn_chns_type[chn_indx] = 1
-                else: conn_chns_type[chn_indx] = 2
+                    r_bond = chn_atom_1_pb_coord - chn_atom_0_coord
+                    r_chn += r_bond
+            r_chns[chn_indx] = r_chn
 
             # Number of chain segments
             n_chns[chn_indx] = chn.get_nr_of_bonds() * 1.
 
             chn_indx += 1
     
-    # Correct the phantom network chain/edge array from being 1-indexed
-    # to being 0-indexed
-    conn_chns -= 1
+    conn_chns -= 1 # one-indexed -> zero-indexed
 
     # Get node information
     core_nodes = np.unique(conn_chns)
@@ -284,56 +268,48 @@ def crosslinked_polydisperse_end_linked_phantom_polymer_network(
         conn_chns[chn_indx, 0] = int(core_nodes_indcs[conn_chns[chn_indx, 0]])
         conn_chns[chn_indx, 1] = int(core_nodes_indcs[conn_chns[chn_indx, 1]])
     
-    # Lexicographically sort the chains, chain types, and chain segment
-    # numbers
+    # Lexicographically sort the chains, end-to-end chain vectors, and
+    # chain segment numbers
     conn_chns, lexsort_indcs = lexsorted_edges(conn_chns)
-    conn_chns_type = conn_chns_type[lexsort_indcs]
+    r_chns = r_chns[lexsort_indcs]
     n_chns = n_chns[lexsort_indcs]
 
-    return (
-        rho_en_tot, b, L, coords, core_nodes_type,
-        conn_chns, conn_chns_type, n_chns
-    )
+    return rho_en_tot, b, L, coords, core_nodes_type, conn_chns, r_chns, n_chns
 
 def crosslinked_polydisperse_end_linked_phantom_polymer_network_gel(
         en: int,
         k_max: int,
         core_nodes_type: npt.NDArray[np.int64],
         conn_chns: npt.NDArray[np.int64],
-        conn_chns_type: npt.NDArray[np.int64],
+        r_chns: npt.NDArray[np.float64],
         n_chns: npt.NDArray[np.float64]) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.float64], int, int, float]:
     """Cross-linked polydisperse end-linked phantom polymer network gel.
 
     This function extracts the gel component of a cross-linked
-    polydisperse end-linked phantom polymer network.
-
-    Polymer chain segments are denoted as type 1, and crosslinkers are
-    denoted as type 2. The phantom polymer chains that remain fully in
-    the simulation box are called core chains and are denoted as type 1
-    (which necessarily includes all primary loop chains), and phantom
-    polymer chains that cross the periodic boundary of the simulation
-    box are called periodic boundary crossing chains and are denoted as
-    type 2.
+    polydisperse end-linked phantom polymer network. Polymer chain
+    segments are denoted as type 1, and crosslinkers are denoted as type
+    2.
 
     Args:
         en (int): Number of nodes in the cross-linked polydisperse end-linked phantom polymer network.
         k_max (int): Maximum node degree/functionality.
         core_nodes_type: (npt.NDArray[np.int64]): 1D array with en int entries of the type of each node in the phantom polymer network.
         conn_chns: (npt.NDArray[np.int64]): 2D array with (em, 2) int entries corresponding to the original as-provided phantom polymer network chains/edges array.
-        conn_chns_type: (npt.NDArray[np.int64]): 1D array with em int entries of the original as-provided phantom polymer network chain type.
+        r_chns: (npt.NDArray[np.float64]): 2D array with (em, 3) float entries of the original as-provided phantom polymer network chain end-to-end vector components.
         n_chns: (npt.NDArray[np.float64]): 1D array with em float entries of the number of chain segments in each original as-provided phantom polymer network chain.
     
     Returns:
-        tuple[npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.float64], int, int, float]:
+        tuple[npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], int, int, float]:
         2D array with (em_gel, 2) int entries corresponding to the
-        chains/edges array of the phantom polymer network gel, 1D array
-        with em_gel int entries of the chain type of each chain in the
-        phantom polymer network gel, 1D array with em_gel float entries
-        of the number of chain segments in each chain of the phantom
-        polymer network gel, the number of cross-linkers in the phantom
-        polymer network gel, the number of polymer chains in the phantom
-        polymer network gel, and the number of polymer chain segments in
-        the phantom polymer network gel.
+        chains/edges array of the phantom polymer network gel, 2D array
+        with (em_gel, 3) float entries of the end-to-end vector
+        components for each chain of the phantom polymer network gel, 1D
+        array with em_gel float entries of the number of chain segments
+        in each chain of the phantom polymer network gel, the number of
+        cross-linkers in the phantom polymer network gel, the number of
+        polymer chains in the phantom polymer network gel, and the
+        number of polymer chain segments in the phantom polymer network
+        gel.
 
     """
     # Establish chemical cross-linkers as type 2
@@ -342,10 +318,12 @@ def crosslinked_polydisperse_end_linked_phantom_polymer_network_gel(
     # Extract the cross-linked polydisperse end-linked phantom polymer
     # network gel via extracting the largest connected component of the
     # phantom network
-    conn_chns_gel, conn_chns_type_gel, n_chns_gel = (
-        sparse_nghbr_arr_largest_connected_component(
-            en, k_max, conn_chns, conn_chns_type, n_chns)
-    )
+    conn_chns_gel, r_chns_gel = sparse_nghbr_arr_largest_connected_component(
+        en, k_max, conn_chns, binary_edges_type=None, edges_attr=r_chns,
+        antisymmtry=True)
+    _, n_chns_gel = sparse_nghbr_arr_largest_connected_component(
+        en, k_max, conn_chns, binary_edges_type=None, edges_attr=n_chns,
+        antisymmtry=False)
     
     # Gather the number of cross-linkers, number of polymer chains, and
     # number of polymer chain segments in the cross-linked polydisperse
@@ -355,9 +333,7 @@ def crosslinked_polydisperse_end_linked_phantom_polymer_network_gel(
     em_gel = np.shape(conn_chns_gel)[0]
     en_n_gel = np.sum(n_chns_gel)
 
-    return (
-        conn_chns_gel, conn_chns_type_gel, n_chns_gel, en_gel, em_gel, en_n_gel
-    )
+    return conn_chns_gel, r_chns_gel, n_chns_gel, en_gel, em_gel, en_n_gel
 
 def yasuda_morita_procedure(
         A: npt.NDArray[np.int64]) -> tuple[npt.NDArray[np.int64], int, int, int]:
@@ -471,8 +447,9 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
         en: int,
         num_multichains: int,
         sparse_nghbr_arr: npt.NDArray[np.int64],
+        sparse_nghbr_r_chns_arr: npt.NDArray[np.float64],
         sparse_nghbr_n_chns_arr: npt.NDArray[np.float64],
-        naive_sparse_nghbr_n_chns_arr: npt.NDArray[np.float64]) -> tuple[bool, int, npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
+        naive_sparse_nghbr_n_chns_arr: npt.NDArray[np.float64]) -> tuple[bool, int, npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
     """Multichain evaluation subroutine for the elastically-effective
     cross-linked polydisperse end-linked phantom polymer network gel
     extraction procedure.
@@ -481,28 +458,19 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
     polydisperse end-linked phantom polymer network gel to determine if
     a given node connects to a multichain feature. If so, the multichain
     is converted to an effective/equivalent chain via the parallel
-    spring model.
-
-    Polymer chain segments are denoted as type 1, and crosslinkers are
-    denoted as type 2. The phantom polymer chains that remain fully in
-    the simulation box are called core chains and are denoted as type 1
-    (which necessarily includes all primary loop chains), and phantom
-    polymer chains that cross the periodic boundary of the simulation
-    box are called periodic boundary crossing chains and are denoted as
-    type 2.
-
-    This subroutine assumes that all chains that connect the same pair
-    of nodes are each assumed to be of the same type.
+    spring model. Polymer chain segments are denoted as type 1, and
+    crosslinkers are denoted as type 2.
 
     Args:
         en (int): Number of nodes in the cross-linked polydisperse end-linked phantom polymer network.
         num_multichains (int): Number of multichain features that have been encountered in the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
         sparse_nghbr_arr (npt.NDArray[np.int64]): Symmetric sparse neighbor array of the cross-linked polydisperse end-linked phantom polymer network undergoing the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
+        sparse_nghbr_r_chns_arr (npt.NDArray[np.float64]): Corresponding (symmetric) sparse neighbor chain end-to-end vector array of the cross-linked polydisperse end-linked phantom polymer network undergoing the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
         sparse_nghbr_n_chns_arr (npt.NDArray[np.float64]): Corresponding (symmetric) sparse neighbor chain segment number array of the cross-linked polydisperse end-linked phantom polymer network undergoing the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
         naive_sparse_nghbr_n_chns_arr (npt.NDArray[np.float64]): Corresponding (symmetric) sparse neighbor naive chain segment number array of the cross-linked polydisperse end-linked phantom polymer network undergoing the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
     
     Returns:
-        tuple[bool, int, npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
+        tuple[bool, int, npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
         Boolean flag indicating if a multichain feature was encountered,
         number of multichain features that have been encountered in the
         elastically-effective cross-linked polydisperse end-linked
@@ -511,15 +479,19 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
         end-linked phantom polymer network undergoing the
         elastically-effective cross-linked polydisperse end-linked
         phantom polymer network gel extraction procedure, corresponding
-        (symmetric) sparse neighbor chain segment number array of the
+        (symmetric) sparse neighbor chain end-to-end vector array of the
         cross-linked polydisperse end-linked phantom polymer network
         undergoing the elastically-effective cross-linked polydisperse
         end-linked phantom polymer network gel extraction procedure,
-        corresponding (symmetric) sparse neighbor naive chain segment
-        number array of the cross-linked polydisperse end-linked phantom
+        corresponding (symmetric) sparse neighbor chain segment number
+        array of the cross-linked polydisperse end-linked phantom
         polymer network undergoing the elastically-effective
         cross-linked polydisperse end-linked phantom polymer network gel
-        extraction procedure.
+        extraction procedure, corresponding (symmetric) sparse neighbor
+        naive chain segment number array of the cross-linked
+        polydisperse end-linked phantom polymer network undergoing the
+        elastically-effective cross-linked polydisperse end-linked
+        phantom polymer network gel extraction procedure.
 
     """
     multichain_cnvrsn = False
@@ -535,10 +507,6 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
             # separately)
             nghbr_nodes, chn_order = (
                 nghbr_nodes[nghbr_nodes!=node+1], chn_order[nghbr_nodes!=node+1]
-            )
-            nghbr_nodes, chn_order = (
-                nghbr_nodes[nghbr_nodes!=-1*(node+1)],
-                chn_order[nghbr_nodes!=-1*(node+1)]
             )
             # Gather unique neighbor nodes with multiple connections
             nghbr_nodes, chn_order = (
@@ -572,19 +540,13 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                         naive_n_chn
                     )
                     sparse_nghbr_arr[node, nghbr_node_k_indcs[1:]] = 0
+                    sparse_nghbr_r_chns_arr[node, nghbr_node_k_indcs[1:]] = 0.
                     sparse_nghbr_n_chns_arr[node, nghbr_node_k_indcs[1:]] = 0.
                     naive_sparse_nghbr_n_chns_arr[node, nghbr_node_k_indcs[1:]] = (
                         0.
                     )
                     # Address the symmetric duplicate multichain
-                    if nghbr_node > 0:
-                        symmtrc_node, symmtrc_nghbr_node = (
-                            nghbr_node - 1, node + 1
-                        )
-                    else:
-                        symmtrc_node, symmtrc_nghbr_node = (
-                            -1 * nghbr_node - 1, -1 * (node+1)
-                        )
+                    symmtrc_node, symmtrc_nghbr_node = nghbr_node - 1, node + 1
                     # Gather symmetric neighbor node indices
                     symmtrc_nghbr_node_k_indcs = (
                         np.where(sparse_nghbr_arr[symmtrc_node] == symmtrc_nghbr_node)[0]
@@ -600,6 +562,9 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                     sparse_nghbr_arr[symmtrc_node, symmtrc_nghbr_node_k_indcs[1:]] = (
                         0
                     )
+                    sparse_nghbr_r_chns_arr[symmtrc_node, symmtrc_nghbr_node_k_indcs[1:]] = (
+                        0.
+                    )
                     sparse_nghbr_n_chns_arr[symmtrc_node, symmtrc_nghbr_node_k_indcs[1:]] = (
                         0.
                     )
@@ -613,6 +578,9 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                     sparse_nghbr_arr[symmtrc_node] = (
                         sparse_nghbr_arr[symmtrc_node, sort_indcs]
                     )
+                    sparse_nghbr_r_chns_arr[symmtrc_node] = (
+                        sparse_nghbr_r_chns_arr[symmtrc_node, sort_indcs]
+                    )
                     sparse_nghbr_n_chns_arr[symmtrc_node] = (
                         sparse_nghbr_n_chns_arr[symmtrc_node, sort_indcs]
                     )
@@ -625,6 +593,9 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                 # sparse neighbor chain segment number arrays
                 sort_indcs = np.argsort(sparse_nghbr_arr[node])
                 sparse_nghbr_arr[node] = sparse_nghbr_arr[node, sort_indcs]
+                sparse_nghbr_r_chns_arr[node] = (
+                    sparse_nghbr_r_chns_arr[node, sort_indcs]
+                )
                 sparse_nghbr_n_chns_arr[node] = (
                     sparse_nghbr_n_chns_arr[node, sort_indcs]
                 )
@@ -634,15 +605,17 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                 break
     return (
         multichain_cnvrsn, num_multichains, sparse_nghbr_arr,
-        sparse_nghbr_n_chns_arr, naive_sparse_nghbr_n_chns_arr
+        sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+        naive_sparse_nghbr_n_chns_arr
     )
 
 def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel_bridge_center_node_eval(
         en: int,
         num_bridge_center_nodes: int,
         sparse_nghbr_arr: npt.NDArray[np.int64],
+        sparse_nghbr_r_chns_arr: npt.NDArray[np.float64],
         sparse_nghbr_n_chns_arr: npt.NDArray[np.float64],
-        naive_sparse_nghbr_n_chns_arr: npt.NDArray[np.float64]) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], int, int, float, float, int, int, int, int]:
+        naive_sparse_nghbr_n_chns_arr: npt.NDArray[np.float64]) -> tuple[bool, int, npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
     """Bridge center node evaluation subroutine for the
     elastically-effective cross-linked polydisperse end-linked phantom
     polymer network gel extraction procedure.
@@ -652,30 +625,19 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
     a given node is a bridge center node. If so, the bridge center node
     is eliminated and the two chains connecting to it are consolidated
     and converted to an effective/equivalent chain via the series spring
-    model.
-
-    Polymer chain segments are denoted as type 1, and crosslinkers are
-    denoted as type 2. The phantom polymer chains that remain fully in
-    the simulation box are called core chains and are denoted as type 1
-    (which necessarily includes all primary loop chains), and phantom
-    polymer chains that cross the periodic boundary of the simulation
-    box are called periodic boundary crossing chains and are denoted as
-    type 2.
-
-    This subroutine assumes that if at least one of the chains
-    (connected to the bridging node) being consolidated is a type 2
-    chain (it crosses the periodic boundary of the simulation box), then
-    the resulting consolidated chain will be a type 2 chain.
+    model. Polymer chain segments are denoted as type 1, and
+    crosslinkers are denoted as type 2.
 
     Args:
         en (int): Number of nodes in the cross-linked polydisperse end-linked phantom polymer network.
         num_bridge_center_nodes (int): Number of bridge center nodes that have been encountered in the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
         sparse_nghbr_arr (npt.NDArray[np.int64]): Symmetric sparse neighbor array of the cross-linked polydisperse end-linked phantom polymer network undergoing the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
+        sparse_nghbr_r_chns_arr (npt.NDArray[np.float64]): Corresponding (symmetric) sparse neighbor chain end-to-end vector array of the cross-linked polydisperse end-linked phantom polymer network undergoing the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
         sparse_nghbr_n_chns_arr (npt.NDArray[np.float64]): Corresponding (symmetric) sparse neighbor chain segment number array of the cross-linked polydisperse end-linked phantom polymer network undergoing the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
         naive_sparse_nghbr_n_chns_arr (npt.NDArray[np.float64]): Corresponding (symmetric) sparse neighbor naive chain segment number array of the cross-linked polydisperse end-linked phantom polymer network undergoing the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
     
     Returns:
-        tuple[bool, int, npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
+        tuple[bool, int, npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
         Boolean flag indicating if a bridge center node was encountered
         and eliminated, number of bridge center nodes that have been
         encountered in the elastically-effective cross-linked
@@ -684,15 +646,19 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
         polydisperse end-linked phantom polymer network undergoing the
         elastically-effective cross-linked polydisperse end-linked
         phantom polymer network gel extraction procedure, corresponding
-        (symmetric) sparse neighbor chain segment number array of the
+        (symmetric) sparse neighbor chain end-to-end vector array of the
         cross-linked polydisperse end-linked phantom polymer network
         undergoing the elastically-effective cross-linked polydisperse
         end-linked phantom polymer network gel extraction procedure,
-        corresponding (symmetric) sparse neighbor naive chain segment
-        number array of the cross-linked polydisperse end-linked phantom
+        corresponding (symmetric) sparse neighbor chain segment number
+        array of the cross-linked polydisperse end-linked phantom
         polymer network undergoing the elastically-effective
         cross-linked polydisperse end-linked phantom polymer network gel
-        extraction procedure.
+        extraction procedure, corresponding (symmetric) sparse neighbor
+        naive chain segment number array of the cross-linked
+        polydisperse end-linked phantom polymer network undergoing the
+        elastically-effective cross-linked polydisperse end-linked
+        phantom polymer network gel extraction procedure.
 
     """
     # Bridge center node evaluation
@@ -707,7 +673,6 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
             # Avoid primary loop chains (which will be addressed
             # separately)
             nghbr_nodes = nghbr_nodes[nghbr_nodes!=center_node+1]
-            nghbr_nodes = nghbr_nodes[nghbr_nodes!=-1*(center_node+1)]
             # A node that is connected to 2 distinctly different nodes
             # is a bridge center node. Since all multichains have been
             # eliminated before, and primary loop chains have been
@@ -729,18 +694,24 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                     nghbr_node_k_indcs = np.asarray(
                         [left_node_k_indx, right_node_k_indx],
                         dtype=int)
-                    # Use the series spring model to calculate the
+                    # Use the series spring model to calculate (1) the
+                    # effective/equivalent chain end-to-end vector array
+                    # (from left node to right node), (2) the
                     # effective/equivalent chain segment number in the
                     # effective/equivalent chain, noting that the chain
-                    # segment number is a measure of spring compliance
+                    # segment number is a measure of spring compliance,
+                    # and (3) the naive chain segment number in the
+                    # effective/equivalent chain
+                    r_chn = np.sum(
+                        sparse_nghbr_r_chns_arr[center_node, nghbr_node_k_indcs],
+                        axis=0)
                     n_chn = np.sum(
                         sparse_nghbr_n_chns_arr[center_node, nghbr_node_k_indcs])
-                    # Calculate naive chain segment number in the
-                    # effective/equivalent chain
                     naive_n_chn = np.sum(
                         sparse_nghbr_n_chns_arr[center_node, nghbr_node_k_indcs])
                     # Eliminate the bridge center node
                     sparse_nghbr_arr[center_node, nghbr_node_k_indcs] = 0
+                    sparse_nghbr_r_chns_arr[center_node, nghbr_node_k_indcs] = 0.
                     sparse_nghbr_n_chns_arr[center_node, nghbr_node_k_indcs] = 0.
                     naive_sparse_nghbr_n_chns_arr[center_node, nghbr_node_k_indcs] = (
                         0.
@@ -752,6 +723,9 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                     sparse_nghbr_arr[center_node] = (
                         sparse_nghbr_arr[center_node, sort_indcs]
                     )
+                    sparse_nghbr_r_chns_arr[center_node] = (
+                        sparse_nghbr_r_chns_arr[center_node, sort_indcs]
+                    )
                     sparse_nghbr_n_chns_arr[center_node] = (
                         sparse_nghbr_n_chns_arr[center_node, sort_indcs]
                     )
@@ -759,32 +733,22 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                         naive_sparse_nghbr_n_chns_arr[center_node, sort_indcs]
                     )
                     # Consolidate the two bridge center series chains
-                    # into one single effective/equivalent chain.
+                    # into one single effective/equivalent chain
+                    sparse_nghbr_center_node = center_node + 1
                     # Consolidate first from the left node to the right
                     # node, and sort the consolidated bridge center node
                     # rows of the sparse neighbor array and the sparse
                     # neighbor chain segment number arrays.
-                    if left_node > 0 and right_node > 0:
-                        sparse_nghbr_left_node = left_node - 1
-                        sparse_nghbr_center_node = center_node + 1
-                        sparse_nghbr_right_node = right_node
-                    elif left_node > 0 and right_node < 0:
-                        sparse_nghbr_left_node = left_node - 1
-                        sparse_nghbr_center_node = center_node + 1
-                        sparse_nghbr_right_node = right_node
-                    elif left_node < 0 and right_node > 0:
-                        sparse_nghbr_left_node = -1 * left_node - 1
-                        sparse_nghbr_center_node = -1 * (center_node+1)
-                        sparse_nghbr_right_node = -1 * right_node
-                    else:
-                        sparse_nghbr_left_node = -1 * left_node - 1
-                        sparse_nghbr_center_node = -1 * (center_node+1)
-                        sparse_nghbr_right_node = right_node
+                    sparse_nghbr_left_node = left_node - 1
+                    sparse_nghbr_right_node = right_node
                     center_node_k_indx = (
                         np.where(sparse_nghbr_arr[sparse_nghbr_left_node] == sparse_nghbr_center_node)[0][0]
                     )
                     sparse_nghbr_arr[sparse_nghbr_left_node, center_node_k_indx] = (
                         sparse_nghbr_right_node
+                    )
+                    sparse_nghbr_r_chns_arr[sparse_nghbr_left_node, center_node_k_indx] = (
+                        r_chn
                     )
                     sparse_nghbr_n_chns_arr[sparse_nghbr_left_node, center_node_k_indx] = (
                         n_chn
@@ -797,6 +761,9 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                     sparse_nghbr_arr[sparse_nghbr_left_node] = (
                         sparse_nghbr_arr[sparse_nghbr_left_node, sort_indcs]
                     )
+                    sparse_nghbr_r_chns_arr[sparse_nghbr_left_node] = (
+                        sparse_nghbr_r_chns_arr[sparse_nghbr_left_node, sort_indcs]
+                    )
                     sparse_nghbr_n_chns_arr[sparse_nghbr_left_node] = (
                         sparse_nghbr_n_chns_arr[sparse_nghbr_left_node, sort_indcs]
                     )
@@ -807,28 +774,18 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                     # next from the right node to the left node, and
                     # sort the consolidated bridge center node rows of
                     # the sparse neighbor array and the sparse neighbor
-                    # chain segment number arrays
-                    if left_node > 0 and right_node > 0:
-                        sparse_nghbr_left_node = left_node
-                        sparse_nghbr_center_node = center_node + 1
-                        sparse_nghbr_right_node = right_node - 1
-                    elif left_node > 0 and right_node < 0:
-                        sparse_nghbr_left_node = -1 * left_node
-                        sparse_nghbr_center_node = -1 * (center_node+1)
-                        sparse_nghbr_right_node = -1 * right_node - 1
-                    elif left_node < 0 and right_node > 0:
-                        sparse_nghbr_left_node = left_node
-                        sparse_nghbr_center_node = center_node + 1
-                        sparse_nghbr_right_node = right_node - 1
-                    else:
-                        sparse_nghbr_left_node = left_node
-                        sparse_nghbr_center_node = -1 * (center_node+1)
-                        sparse_nghbr_right_node = -1 * right_node - 1
+                    # chain segment number arrays. Antisymmetry of the
+                    # chain end-to-end vector array is enforced.
+                    sparse_nghbr_left_node = left_node
+                    sparse_nghbr_right_node = right_node - 1
                     center_node_k_indx = (
                         np.where(sparse_nghbr_arr[sparse_nghbr_right_node] == sparse_nghbr_center_node)[0][0]
                     )
                     sparse_nghbr_arr[sparse_nghbr_right_node, center_node_k_indx] = (
                         sparse_nghbr_left_node
+                    )
+                    sparse_nghbr_r_chns_arr[sparse_nghbr_right_node, center_node_k_indx] = (
+                        -r_chn
                     )
                     sparse_nghbr_n_chns_arr[sparse_nghbr_right_node, center_node_k_indx] = (
                         n_chn
@@ -841,6 +798,9 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                     sparse_nghbr_arr[sparse_nghbr_right_node] = (
                         sparse_nghbr_arr[sparse_nghbr_right_node, sort_indcs]
                     )
+                    sparse_nghbr_r_chns_arr[sparse_nghbr_right_node] = (
+                        sparse_nghbr_r_chns_arr[sparse_nghbr_right_node, sort_indcs]
+                    )
                     sparse_nghbr_n_chns_arr[sparse_nghbr_right_node] = (
                         sparse_nghbr_n_chns_arr[sparse_nghbr_right_node, sort_indcs]
                     )
@@ -852,15 +812,17 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                     break
     return (
         bridge_center_node_elim, num_bridge_center_nodes, sparse_nghbr_arr,
-        sparse_nghbr_n_chns_arr, naive_sparse_nghbr_n_chns_arr
+        sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+        naive_sparse_nghbr_n_chns_arr
     )
 
 def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel_dangling_node_eval(
         en: int,
         num_dangling_nodes: int,
         sparse_nghbr_arr: npt.NDArray[np.int64],
+        sparse_nghbr_r_chns_arr: npt.NDArray[np.float64],
         sparse_nghbr_n_chns_arr: npt.NDArray[np.float64],
-        naive_sparse_nghbr_n_chns_arr: npt.NDArray[np.float64]) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], int, int, float, float, int, int, int, int]:
+        naive_sparse_nghbr_n_chns_arr: npt.NDArray[np.float64]) -> tuple[bool, int, npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
     """Dangling node evaluation subroutine for the elastically-effective
     cross-linked polydisperse end-linked phantom polymer network gel
     extraction procedure.
@@ -868,25 +830,19 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
     This function evaluates all of the nodes in a cross-linked
     polydisperse end-linked phantom polymer network gel to determine if
     a given node is a dangling node. If so, the dangling node is
-    eliminated.
-
-    Polymer chain segments are denoted as type 1, and crosslinkers are
-    denoted as type 2. The phantom polymer chains that remain fully in
-    the simulation box are called core chains and are denoted as type 1
-    (which necessarily includes all primary loop chains), and phantom
-    polymer chains that cross the periodic boundary of the simulation
-    box are called periodic boundary crossing chains and are denoted as
-    type 2.
+    eliminated. Polymer chain segments are denoted as type 1, and
+    crosslinkers are denoted as type 2.
 
     Args:
         en (int): Number of nodes in the cross-linked polydisperse end-linked phantom polymer network.
         num_dangling_nodes (int): Number of dangling nodes that have been encountered in the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
         sparse_nghbr_arr (npt.NDArray[np.int64]): Symmetric sparse neighbor array of the cross-linked polydisperse end-linked phantom polymer network undergoing the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
+        sparse_nghbr_r_chns_arr (npt.NDArray[np.float64]): Corresponding (symmetric) sparse neighbor chain end-to-end vector array of the cross-linked polydisperse end-linked phantom polymer network undergoing the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
         sparse_nghbr_n_chns_arr (npt.NDArray[np.float64]): Corresponding (symmetric) sparse neighbor chain segment number array of the cross-linked polydisperse end-linked phantom polymer network undergoing the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
         naive_sparse_nghbr_n_chns_arr (npt.NDArray[np.float64]): Corresponding (symmetric) sparse neighbor naive chain segment number array of the cross-linked polydisperse end-linked phantom polymer network undergoing the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
     
     Returns:
-        tuple[bool, int, npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
+        tuple[bool, int, npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
         Boolean flag indicating if a dangling node was encountered and
         eliminated, number of dangling nodes that have been encountered
         in the elastically-effective cross-linked polydisperse
@@ -895,15 +851,19 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
         end-linked phantom polymer network undergoing the
         elastically-effective cross-linked polydisperse end-linked
         phantom polymer network gel extraction procedure, corresponding
-        (symmetric) sparse neighbor chain segment number array of the
+        (symmetric) sparse neighbor chain end-to-end vector array of the
         cross-linked polydisperse end-linked phantom polymer network
         undergoing the elastically-effective cross-linked polydisperse
         end-linked phantom polymer network gel extraction procedure,
-        corresponding (symmetric) sparse neighbor naive chain segment
-        number array of the cross-linked polydisperse end-linked phantom
+        corresponding (symmetric) sparse neighbor chain segment number
+        array of the cross-linked polydisperse end-linked phantom
         polymer network undergoing the elastically-effective
         cross-linked polydisperse end-linked phantom polymer network gel
-        extraction procedure.
+        extraction procedure, corresponding (symmetric) sparse neighbor
+        naive chain segment number array of the cross-linked
+        polydisperse end-linked phantom polymer network undergoing the
+        elastically-effective cross-linked polydisperse end-linked
+        phantom polymer network gel extraction procedure.
 
     """
     # Dangling node evaluation
@@ -918,7 +878,6 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
             # Avoid primary loop chains (which will be addressed
             # separately)
             nghbr_nodes = nghbr_nodes[nghbr_nodes!=dangling_node+1]
-            nghbr_nodes = nghbr_nodes[nghbr_nodes!=-1*(dangling_node+1)]
             # Dangling node is connected to only 1 other node; dangling
             # node exists
             if np.size(nghbr_nodes) == 1:
@@ -933,6 +892,7 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                     np.where(sparse_nghbr_arr[dangling_node] == root_node)[0][0]
                 )
                 sparse_nghbr_arr[dangling_node, root_node_k_indx] = 0
+                sparse_nghbr_r_chns_arr[dangling_node, root_node_k_indx] = 0.
                 sparse_nghbr_n_chns_arr[dangling_node, root_node_k_indx] = 0.
                 naive_sparse_nghbr_n_chns_arr[dangling_node, root_node_k_indx] = (
                     0.
@@ -940,6 +900,9 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                 sort_indcs = np.argsort(sparse_nghbr_arr[dangling_node])
                 sparse_nghbr_arr[dangling_node] = (
                     sparse_nghbr_arr[dangling_node, sort_indcs]
+                )
+                sparse_nghbr_r_chns_arr[dangling_node] = (
+                    sparse_nghbr_r_chns_arr[dangling_node, sort_indcs]
                 )
                 sparse_nghbr_n_chns_arr[dangling_node] = (
                     sparse_nghbr_n_chns_arr[dangling_node, sort_indcs]
@@ -952,19 +915,17 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                 # node, and sort the resulting root node row of the
                 # sparse neighbor array and the sparse neighbor chain
                 # segment number arrays
-                if root_node > 0:
-                    symmtrc_root_node, symmtrc_dangling_node = (
-                        root_node - 1, dangling_node + 1
-                    )
-                else:
-                    symmtrc_root_node, symmtrc_dangling_node = (
-                        -1 * root_node - 1, -1 * (dangling_node+1)
-                    )
+                symmtrc_root_node, symmtrc_dangling_node = (
+                    root_node - 1, dangling_node + 1
+                )
                 symmtrc_dangling_node_k_indx = (
                     np.where(sparse_nghbr_arr[symmtrc_root_node] == symmtrc_dangling_node)[0][0]
                 )
                 sparse_nghbr_arr[symmtrc_root_node, symmtrc_dangling_node_k_indx] = (
                     0
+                )
+                sparse_nghbr_r_chns_arr[symmtrc_root_node, symmtrc_dangling_node_k_indx] = (
+                    0.
                 )
                 sparse_nghbr_n_chns_arr[symmtrc_root_node, symmtrc_dangling_node_k_indx] = (
                     0.
@@ -975,6 +936,9 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                 sort_indcs = np.argsort(sparse_nghbr_arr[symmtrc_root_node])
                 sparse_nghbr_arr[symmtrc_root_node] = (
                     sparse_nghbr_arr[symmtrc_root_node, sort_indcs]
+                )
+                sparse_nghbr_r_chns_arr[symmtrc_root_node] = (
+                    sparse_nghbr_r_chns_arr[symmtrc_root_node, sort_indcs]
                 )
                 sparse_nghbr_n_chns_arr[symmtrc_root_node] = (
                     sparse_nghbr_n_chns_arr[symmtrc_root_node, sort_indcs]
@@ -987,15 +951,17 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                 break
     return (
         dangling_node_elim, num_dangling_nodes, sparse_nghbr_arr,
-        sparse_nghbr_n_chns_arr, naive_sparse_nghbr_n_chns_arr
+        sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+        naive_sparse_nghbr_n_chns_arr
     )
 
 def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel_primary_loop_eval(
         en: int,
         num_primary_loops: int,
         sparse_nghbr_arr: npt.NDArray[np.int64],
+        sparse_nghbr_r_chns_arr: npt.NDArray[np.float64],
         sparse_nghbr_n_chns_arr: npt.NDArray[np.float64],
-        naive_sparse_nghbr_n_chns_arr: npt.NDArray[np.float64]) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], int, int, float, float, int, int, int, int]:
+        naive_sparse_nghbr_n_chns_arr: npt.NDArray[np.float64]) -> tuple[bool, int, npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
     """Primary loop evaluation subroutine for the elastically-effective
     cross-linked polydisperse end-linked phantom polymer network gel
     extraction procedure.
@@ -1003,25 +969,19 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
     This function evaluates all of the nodes in a cross-linked
     polydisperse end-linked phantom polymer network gel to determine if
     a given node is connected to a primary loop. If so, the primary loop
-    is eliminated.
-
-    Polymer chain segments are denoted as type 1, and crosslinkers are
-    denoted as type 2. The phantom polymer chains that remain fully in
-    the simulation box are called core chains and are denoted as type 1
-    (which necessarily includes all primary loop chains), and phantom
-    polymer chains that cross the periodic boundary of the simulation
-    box are called periodic boundary crossing chains and are denoted as
-    type 2.
+    is eliminated. Polymer chain segments are denoted as type 1, and
+    crosslinkers are denoted as type 2.
 
     Args:
         en (int): Number of nodes in the cross-linked polydisperse end-linked phantom polymer network.
         num_dangling_nodes (int): Number of primary loops that have been encountered in the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
         sparse_nghbr_arr (npt.NDArray[np.int64]): Symmetric sparse neighbor array of the cross-linked polydisperse end-linked phantom polymer network undergoing the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
+        sparse_nghbr_r_chns_arr (npt.NDArray[np.float64]): Corresponding (symmetric) sparse neighbor chain end-to-end vector array of the cross-linked polydisperse end-linked phantom polymer network undergoing the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
         sparse_nghbr_n_chns_arr (npt.NDArray[np.float64]): Corresponding (symmetric) sparse neighbor chain segment number array of the cross-linked polydisperse end-linked phantom polymer network undergoing the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
         naive_sparse_nghbr_n_chns_arr (npt.NDArray[np.float64]): Corresponding (symmetric) sparse neighbor naive chain segment number array of the cross-linked polydisperse end-linked phantom polymer network undergoing the elastically-effective cross-linked polydisperse end-linked phantom polymer network gel extraction procedure.
     
     Returns:
-        tuple[bool, int, npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
+        tuple[bool, int, npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
         Boolean flag indicating if a primary loop was encountered and
         eliminated, number of primary loops that have been encountered
         in the elastically-effective cross-linked polydisperse
@@ -1030,15 +990,19 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
         end-linked phantom polymer network undergoing the
         elastically-effective cross-linked polydisperse end-linked
         phantom polymer network gel extraction procedure, corresponding
-        (symmetric) sparse neighbor chain segment number array of the
+        (symmetric) sparse neighbor chain end-to-end vector array of the
         cross-linked polydisperse end-linked phantom polymer network
         undergoing the elastically-effective cross-linked polydisperse
         end-linked phantom polymer network gel extraction procedure,
-        corresponding (symmetric) sparse neighbor naive chain segment
-        number array of the cross-linked polydisperse end-linked phantom
+        corresponding (symmetric) sparse neighbor chain segment number
+        array of the cross-linked polydisperse end-linked phantom
         polymer network undergoing the elastically-effective
         cross-linked polydisperse end-linked phantom polymer network gel
-        extraction procedure.
+        extraction procedure, corresponding (symmetric) sparse neighbor
+        naive chain segment number array of the cross-linked
+        polydisperse end-linked phantom polymer network undergoing the
+        elastically-effective cross-linked polydisperse end-linked
+        phantom polymer network gel extraction procedure.
 
     """
     # Primary loop evaluation
@@ -1048,9 +1012,7 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
         if np.count_nonzero(sparse_nghbr_arr[node]) > 0:
             # Gather indices of connection sites occupied by primary
             # loops
-            primary_loop_k_indcs = (
-                np.where(np.logical_or(sparse_nghbr_arr[node]==node+1, sparse_nghbr_arr[node]==-1*(node+1)))[0]
-            )
+            primary_loop_k_indcs = np.where(sparse_nghbr_arr[node]==node+1)[0]
             num_primary_loop_k_indcs = np.size(primary_loop_k_indcs)
             # Primary loop(s) exists
             if num_primary_loop_k_indcs > 0:
@@ -1066,10 +1028,14 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                 # the sparse neighbor array and the sparse neighbor
                 # chain segment number arrays
                 sparse_nghbr_arr[node, primary_loop_k_indcs] = 0
+                sparse_nghbr_r_chns_arr[node, primary_loop_k_indcs] = 0.
                 sparse_nghbr_n_chns_arr[node, primary_loop_k_indcs] = 0.
                 naive_sparse_nghbr_n_chns_arr[node, primary_loop_k_indcs] = 0.
                 sort_indcs = np.argsort(sparse_nghbr_arr[node])
                 sparse_nghbr_arr[node] = sparse_nghbr_arr[node, sort_indcs]
+                sparse_nghbr_r_chns_arr[node] = (
+                    sparse_nghbr_r_chns_arr[node, sort_indcs]
+                )
                 sparse_nghbr_n_chns_arr[node] = (
                     sparse_nghbr_n_chns_arr[node, sort_indcs]
                 )
@@ -1081,7 +1047,310 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                 break
     return (
         primary_loop_elim, num_primary_loops, sparse_nghbr_arr,
-        sparse_nghbr_n_chns_arr, naive_sparse_nghbr_n_chns_arr
+        sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+        naive_sparse_nghbr_n_chns_arr
+    )
+
+def load_bearing_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel(
+        en: int,
+        k_max: int,
+        core_nodes_type: npt.NDArray[np.int64],
+        conn_chns_gel: npt.NDArray[np.int64],
+        r_chns_gel: npt.NDArray[np.float64],
+        n_chns_gel: npt.NDArray[np.float64]) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64], int, int, float, float, int, int]:
+    """Load-bearing cross-linked polydisperse end-linked phantom polymer
+    network gel extraction procedure.
+
+    This function extracts the load-bearing component of a cross-linked
+    polydisperse end-linked phantom polymer network gel. Polymer chain
+    segments are denoted as type 1, and crosslinkers are denoted as type
+    2.
+
+    Args:
+        en (int): Number of nodes in the cross-linked polydisperse end-linked phantom polymer network.
+        k_max (int): Maximum node degree/functionality.
+        core_nodes_type: (npt.NDArray[np.int64]): 1D array with en int entries of the type of each node in the phantom polymer network.
+        conn_chns_gel: (npt.NDArray[np.int64]): 2D array with (em, 2) int entries corresponding to the as-provided phantom polymer network gel chains/edges array.
+        r_chns: (npt.NDArray[np.float64]): 2D array with (em, 3) float entries of the as-provided phantom polymer network gel chain end-to-end vector components.
+        n_chns_gel: (npt.NDArray[np.float64]): 1D array with em float entries of the number of chain segments in each as-provided phantom polymer network gel chain.
+    
+    Returns:
+        tuple[npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64], int, int, float, float, int, int, int, int]:
+        2D array with (em_lb_gel, 2) int entries corresponding to the
+        chains/edges array of the load-bearing phantom polymer network
+        gel, 2D array with (em_lb_gel, 3) float entries of the
+        end-to-end vector components of each chain in the load-bearing
+        phantom polymer network gel, 1D array with em_lb_gel float
+        entries of the effective/equivalent number of chain segments in
+        each chain of the load-bearing phantom polymer network gel, 1D
+        array with em_lb_gel float entries of the naive number of chain
+        segments in each chain of the load-bearing phantom polymer
+        network gel, the number of cross-linkers in the load-bearing
+        phantom polymer network gel, the number of polymer chains in the
+        load-bearing phantom polymer network gel, the number of
+        effective/equivalent polymer chain segments in the load-bearing
+        phantom polymer network gel, the total number of polymer chain
+        segments in the load-bearing phantom polymer network gel, the
+        number of dangling nodes in the as-provided phantom polymer
+        network gel, and the number of primary loops in the as-provided
+        phantom polymer network gel.
+
+    """
+    # Establish chemical cross-linkers as type 2
+    clnkr_type = 2
+
+    # Initialize network feature counters
+    num_dangling_nodes = 0
+    num_primary_loops = 0
+    
+    # Gather symmetric sparse neighbor array, symmetric sparse neighbor
+    # chain end-to-end vector array, and symmetric sparse neighbor chain
+    # segment number array representing the cross-linked polydisperse
+    # end-linked phantom polymer network gel
+    sparse_nghbr_arr, sparse_nghbr_r_chns_arr = (
+        edges_and_edges_attr_to_sparse_nghbr_arr_and_sparse_nghbr_attr_arr(
+            en, k_max, conn_chns_gel, binary_edges_type=None,
+            edges_attr=r_chns_gel, symmtry=True, antisymmtry=True)
+    )
+    _, sparse_nghbr_n_chns_arr = (
+        edges_and_edges_attr_to_sparse_nghbr_arr_and_sparse_nghbr_attr_arr(
+            en, k_max, conn_chns_gel, binary_edges_type=None,
+            edges_attr=n_chns_gel, symmtry=True, antisymmtry=False)
+    )
+
+    # Make a copy of the sparse neighbor chain segment number array. The
+    # original array stores the effective/equivalent chain segment
+    # numbers in the load-bearing cross-linked network. The copied array
+    # stores the naive chain segment numbers in the load-bearing
+    # cross-linked network, which will be necessary for eventually
+    # calculating the total number of chain segments in the load-bearing
+    # cross-linked network.
+    naive_sparse_nghbr_n_chns_arr = sparse_nghbr_n_chns_arr.copy()
+
+    # Load-bearing cross-linked polydisperse end-linked phantom polymer
+    # network gel extraction procedure
+    while True:
+        # Dangling node evaluation
+        (dangling_node_elim, num_dangling_nodes, sparse_nghbr_arr,
+         sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+         naive_sparse_nghbr_n_chns_arr) = (
+            elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel_dangling_node_eval(
+                en, num_dangling_nodes, sparse_nghbr_arr,
+                sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+                naive_sparse_nghbr_n_chns_arr)
+        )
+        if dangling_node_elim: continue
+        else:
+            # Primary loop evaluation
+            (primary_loop_elim, num_primary_loops, sparse_nghbr_arr,
+             sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+             naive_sparse_nghbr_n_chns_arr) = (
+                elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel_primary_loop_eval(
+                    en, num_primary_loops, sparse_nghbr_arr,
+                    sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+                    naive_sparse_nghbr_n_chns_arr)
+            )
+            if primary_loop_elim: continue
+            # Load-bearing cross-linked polydisperse end-linked phantom
+            # polymer network extraction procedure has finished
+            else: break
+
+    # Gather chains array, chain end-to-end vector array,
+    # effective/equivalent chain segment numbers array, and naive chain
+    # segment numbers array of the load-bearing cross-linked
+    # polydisperse end-linked phantom polymer network gel
+    conn_chns_lb_gel, r_chns_lb_gel = (
+        sparse_nghbr_arr_and_sparse_nghbr_attr_arr_to_edges_and_edges_attr(
+            sparse_nghbr_arr, return_binary_edges_type=False,
+            sparse_nghbr_attr_arr=sparse_nghbr_r_chns_arr)
+    )
+    _, n_chns_lb_gel = (
+        sparse_nghbr_arr_and_sparse_nghbr_attr_arr_to_edges_and_edges_attr(
+            sparse_nghbr_arr, return_binary_edges_type=False,
+            sparse_nghbr_attr_arr=sparse_nghbr_n_chns_arr)
+    )
+    _, naive_n_chns_lb_gel = (
+        sparse_nghbr_arr_and_sparse_nghbr_attr_arr_to_edges_and_edges_attr(
+            sparse_nghbr_arr, return_binary_edges_type=False,
+            sparse_nghbr_attr_arr=naive_sparse_nghbr_n_chns_arr)
+    )
+    
+    # Gather the number of load-bearing cross-linkers, number of
+    # load-bearing chains, number of effective/equivalent load-bearing
+    # chain segments, and total number of load-bearing chain segments in
+    # the load-bearing cross-linked polydisperse end-linked phantom
+    # polymer network gel
+    en_lb_gel = int(
+        np.count_nonzero(core_nodes_type[np.unique(conn_chns_lb_gel)]==clnkr_type))
+    em_lb_gel = np.shape(conn_chns_lb_gel)[0]
+    en_n_lb_gel = np.sum(n_chns_lb_gel)
+    en_n_tot_lb_gel = np.sum(naive_n_chns_lb_gel)
+    
+    return (
+        conn_chns_lb_gel, r_chns_lb_gel, n_chns_lb_gel, naive_n_chns_lb_gel,
+        en_lb_gel, em_lb_gel, en_n_lb_gel, en_n_tot_lb_gel, num_dangling_nodes,
+        num_primary_loops
+    )
+
+def yasuda_morita_elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel(
+        en: int,
+        k_max: int,
+        core_nodes_type: npt.NDArray[np.int64],
+        conn_chns_gel: npt.NDArray[np.int64],
+        r_chns_gel: npt.NDArray[np.float64],
+        n_chns_gel: npt.NDArray[np.float64]) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64], int, int, float, float, int, int, int, int]:
+    """Yasuda-Morita elastically-effective cross-linked polydisperse
+    end-linked phantom polymer network gel extraction procedure.
+
+    This function extracts the Yasuda-Morita elastically-effective
+    component of a cross-linked polydisperse end-linked phantom polymer
+    network gel. Polymer chain segments are denoted as type 1, and
+    crosslinkers are denoted as type 2.
+
+    Args:
+        en (int): Number of nodes in the cross-linked polydisperse end-linked phantom polymer network.
+        k_max (int): Maximum node degree/functionality.
+        core_nodes_type: (npt.NDArray[np.int64]): 1D array with en int entries of the type of each node in the phantom polymer network.
+        conn_chns_gel: (npt.NDArray[np.int64]): 2D array with (em, 2) int entries corresponding to the as-provided phantom polymer network gel chains/edges array.
+        r_chns: (npt.NDArray[np.float64]): 2D array with (em, 3) float entries of the as-provided phantom polymer network gel chain end-to-end vector components.
+        n_chns_gel: (npt.NDArray[np.float64]): 1D array with em float entries of the number of chain segments in each as-provided phantom polymer network gel chain.
+    
+    Returns:
+        tuple[npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64], int, int, float, float, int, int, int]:
+        2D array with (em_ymee_gel, 2) int entries corresponding to the
+        chains/edges array of the Yasuda-Morita elastically-effective
+        phantom polymer network gel, 2D array with (em_ymee_gel, 3)
+        float entries of the end-to-end vector components of each chain
+        in the Yasuda-Morita elastically-effective phantom polymer
+        network gel, 1D array with em_ymee_gel float entries of the
+        effective/equivalent number of chain segments in each chain of
+        the Yasuda-Morita elastically-effective phantom polymer network
+        gel, 1D array with em_ymee_gel float entries of the naive number
+        of chain segments in each chain of the Yasuda-Morita
+        elastically-effective phantom polymer network gel, the number of
+        cross-linkers in the Yasuda-Morita elastically-effective phantom
+        polymer network gel, the number of polymer chains in the
+        Yasuda-Morita elastically-effective phantom polymer network gel,
+        the number of effective/equivalent polymer chain segments in the
+        Yasuda-Morita elastically-effective phantom polymer network gel,
+        the total number of polymer chain segments in the Yasuda-Morita
+        elastically-effective phantom polymer network gel, the number of
+        bridge center nodes in the as-provided phantom polymer network
+        gel, the number of dangling nodes in the as-provided phantom
+        polymer network gel, and the number of primary loops in the
+        as-provided phantom polymer network gel.
+
+    """
+    # Establish chemical cross-linkers as type 2
+    clnkr_type = 2
+
+    # Initialize network feature counters
+    num_bridge_center_nodes = 0
+    num_dangling_nodes = 0
+    num_primary_loops = 0
+    
+    # Gather symmetric sparse neighbor array, symmetric sparse neighbor
+    # chain end-to-end vector array, and symmetric sparse neighbor chain
+    # segment number array representing the cross-linked polydisperse
+    # end-linked phantom polymer network gel
+    sparse_nghbr_arr, sparse_nghbr_r_chns_arr = (
+        edges_and_edges_attr_to_sparse_nghbr_arr_and_sparse_nghbr_attr_arr(
+            en, k_max, conn_chns_gel, binary_edges_type=None,
+            edges_attr=r_chns_gel, symmtry=True, antisymmtry=True)
+    )
+    _, sparse_nghbr_n_chns_arr = (
+        edges_and_edges_attr_to_sparse_nghbr_arr_and_sparse_nghbr_attr_arr(
+            en, k_max, conn_chns_gel, binary_edges_type=None,
+            edges_attr=n_chns_gel, symmtry=True, antisymmtry=False)
+    )
+
+    # Make a copy of the sparse neighbor chain segment number array. The
+    # original array stores the effective/equivalent chain segment
+    # numbers in the Yasuda-Morita elastically-effective cross-linked
+    # network. The copied array stores the naive chain segment numbers
+    # in the Yasuda-Morita elastically-effective cross-linked network,
+    # which will be necessary for eventually calculating the total
+    # number of chain segments in the Yasuda-Morita
+    # elastically-effective cross-linked network.
+    naive_sparse_nghbr_n_chns_arr = sparse_nghbr_n_chns_arr.copy()
+
+    # Yasuda-Morita elastically-effective cross-linked polydisperse
+    # end-linked phantom polymer network gel extraction procedure
+    while True:
+        # Bridge center node evaluation
+        (bridge_center_node_elim, num_bridge_center_nodes, sparse_nghbr_arr,
+         sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+         naive_sparse_nghbr_n_chns_arr) = (
+            elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel_bridge_center_node_eval(
+                en, num_bridge_center_nodes, sparse_nghbr_arr,
+                sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+                naive_sparse_nghbr_n_chns_arr)
+        )
+        if bridge_center_node_elim: continue
+        else:
+            # Dangling node evaluation
+            (dangling_node_elim, num_dangling_nodes, sparse_nghbr_arr,
+             sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+             naive_sparse_nghbr_n_chns_arr) = (
+                elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel_dangling_node_eval(
+                    en, num_dangling_nodes, sparse_nghbr_arr,
+                    sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+                    naive_sparse_nghbr_n_chns_arr)
+            )
+            if dangling_node_elim: continue
+            else:
+                # Primary loop evaluation
+                (primary_loop_elim, num_primary_loops, sparse_nghbr_arr,
+                 sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+                 naive_sparse_nghbr_n_chns_arr) = (
+                    elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel_primary_loop_eval(
+                        en, num_primary_loops, sparse_nghbr_arr,
+                        sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+                        naive_sparse_nghbr_n_chns_arr)
+                )
+                if primary_loop_elim: continue
+                # Yasuda-Morita elastically-effective cross-linked polydisperse
+                # end-linked phantom polymer network extraction
+                # procedure has finished
+                else: break
+
+    # Gather chains array, chain end-to-end vector array,
+    # effective/equivalent chain segment numbers array, and naive chain
+    # segment numbers array of the Yasuda-Morita elastically-effective
+    # cross-linked polydisperse end-linked phantom polymer network gel
+    conn_chns_ymee_gel, r_chns_ymee_gel = (
+        sparse_nghbr_arr_and_sparse_nghbr_attr_arr_to_edges_and_edges_attr(
+            sparse_nghbr_arr, return_binary_edges_type=False,
+            sparse_nghbr_attr_arr=sparse_nghbr_r_chns_arr)
+    )
+    _, n_chns_ymee_gel = (
+        sparse_nghbr_arr_and_sparse_nghbr_attr_arr_to_edges_and_edges_attr(
+            sparse_nghbr_arr, return_binary_edges_type=False,
+            sparse_nghbr_attr_arr=sparse_nghbr_n_chns_arr)
+    )
+    _, naive_n_chns_ymee_gel = (
+        sparse_nghbr_arr_and_sparse_nghbr_attr_arr_to_edges_and_edges_attr(
+            sparse_nghbr_arr, return_binary_edges_type=False,
+            sparse_nghbr_attr_arr=naive_sparse_nghbr_n_chns_arr)
+    )
+    
+    # Gather the number of Yasuda-Morita elastically-effective
+    # cross-linkers, number of Yasuda-Morita elastically-effective
+    # chains, number of effective/equivalent Yasuda-Morita
+    # elastically-effective chain segments, and total number of
+    # Yasuda-Morita elastically-effective chain segments in the
+    # Yasuda-Morita elastically-effective cross-linked polydisperse
+    # end-linked phantom polymer network gel
+    en_ymee_gel = int(
+        np.count_nonzero(core_nodes_type[np.unique(conn_chns_ymee_gel)]==clnkr_type))
+    em_ymee_gel = np.shape(conn_chns_ymee_gel)[0]
+    en_n_ymee_gel = np.sum(n_chns_ymee_gel)
+    en_n_tot_ymee_gel = np.sum(naive_n_chns_ymee_gel)
+    
+    return (
+        conn_chns_ymee_gel, r_chns_ymee_gel, n_chns_ymee_gel, naive_n_chns_ymee_gel,
+        en_ymee_gel, em_ymee_gel, en_n_ymee_gel, en_n_tot_ymee_gel,
+        num_bridge_center_nodes, num_dangling_nodes, num_primary_loops
     )
 
 def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel(
@@ -1089,61 +1358,48 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
         k_max: int,
         core_nodes_type: npt.NDArray[np.int64],
         conn_chns_gel: npt.NDArray[np.int64],
-        conn_chns_type_gel: npt.NDArray[np.int64],
-        n_chns_gel: npt.NDArray[np.float64]) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], int, int, float, float, int, int, int, int]:
+        r_chns_gel: npt.NDArray[np.float64],
+        n_chns_gel: npt.NDArray[np.float64]) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64], int, int, float, float, int, int, int, int]:
     """Elastically-effective cross-linked polydisperse end-linked
     phantom polymer network gel extraction procedure.
 
     This function extracts the elastically-effective component of a
     cross-linked polydisperse end-linked phantom polymer network gel.
-
     Polymer chain segments are denoted as type 1, and crosslinkers are
-    denoted as type 2. The phantom polymer chains that remain fully in
-    the simulation box are called core chains and are denoted as type 1
-    (which necessarily includes all primary loop chains), and phantom
-    polymer chains that cross the periodic boundary of the simulation
-    box are called periodic boundary crossing chains and are denoted as
-    type 2.
-
-    Note that this extraction procedure operates upon two
-    assumptions, as follows: (1) all chains that connect the same pair
-    of nodes are each assumed to be of the same type, and (2) during
-    bridging node consolidation, if at least one of the chains
-    (connected to the bridging node) being consolidated is a type 2
-    chain (it crosses the periodic boundary of the simulation box), then
-    the resulting consolidated chain will be a type 2 chain.
+    denoted as type 2.
 
     Args:
         en (int): Number of nodes in the cross-linked polydisperse end-linked phantom polymer network.
         k_max (int): Maximum node degree/functionality.
         core_nodes_type: (npt.NDArray[np.int64]): 1D array with en int entries of the type of each node in the phantom polymer network.
         conn_chns_gel: (npt.NDArray[np.int64]): 2D array with (em, 2) int entries corresponding to the as-provided phantom polymer network gel chains/edges array.
-        conn_chns_type_gel: (npt.NDArray[np.int64]): 1D array with em int entries of the as-provided phantom polymer network gel chain type.
+        r_chns: (npt.NDArray[np.float64]): 2D array with (em, 3) float entries of the as-provided phantom polymer network gel chain end-to-end vector components.
         n_chns_gel: (npt.NDArray[np.float64]): 1D array with em float entries of the number of chain segments in each as-provided phantom polymer network gel chain.
     
     Returns:
-        tuple[npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], int, int, float, float, int, int, int, int]:
-        2D array with (em_gel_ee, 2) int entries corresponding to the
+        tuple[npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64], int, int, float, float, int, int, int, int]:
+        2D array with (em_ee_gel, 2) int entries corresponding to the
         chains/edges array of the elastically-effective phantom polymer
-        network gel, 1D array with em_gel_ee int entries of the chain
-        type of each chain in the elastically-effective phantom polymer
-        network gel, 1D array with em_gel_ee float entries of the
-        effective/equivalent number of chain segments in each chain of
-        the elastically-effective phantom polymer network gel, 1D array
-        with em_gel_ee float entries of the naive number of chain
-        segments in each chain of the elastically-effective phantom
-        polymer network gel, the number of cross-linkers in the
+        network gel, 2D array with (em_ee_gel, 3) float entries of the
+        end-to-end vector components of each chain in the
+        elastically-effective phantom polymer network gel, 1D array with
+        em_ee_gel float entries of the effective/equivalent number of
+        chain segments in each chain of the elastically-effective
+        phantom polymer network gel, 1D array with em_ee_gel float
+        entries of the naive number of chain segments in each chain of
+        the elastically-effective phantom polymer network gel, the
+        number of cross-linkers in the elastically-effective phantom
+        polymer network gel, the number of polymer chains in the
         elastically-effective phantom polymer network gel, the number of
-        polymer chains in the elastically-effective phantom polymer
-        network gel, the number of effective/equivalent polymer chain
-        segments in the elastically-effective phantom polymer network
-        gel, the total number of polymer chain segments in the
-        elastically-effective phantom polymer network gel, the number of
-        multichains in the as-provided phantom polymer network gel, the
-        number of bridge center nodes in the as-provided phantom polymer
-        network gel, the number of dangling nodes in the as-provided
-        phantom polymer network gel, and the number of primary loops in
-        the as-provided phantom polymer network gel.
+        effective/equivalent polymer chain segments in the
+        elastically-effective phantom polymer network gel, the total
+        number of polymer chain segments in the elastically-effective
+        phantom polymer network gel, the number of multichains in the
+        as-provided phantom polymer network gel, the number of bridge
+        center nodes in the as-provided phantom polymer network gel, the
+        number of dangling nodes in the as-provided phantom polymer
+        network gel, and the number of primary loops in the as-provided
+        phantom polymer network gel.
 
     """
     # Establish chemical cross-linkers as type 2
@@ -1155,17 +1411,23 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
     num_dangling_nodes = 0
     num_primary_loops = 0
     
-    # Gather symmetric sparse neighbor array and the sparse neighbor
-    # chain segment number array representing the cross-linked
-    # polydisperse end-linked phantom polymer network gel
-    sparse_nghbr_arr, sparse_nghbr_n_chns_arr = (
+    # Gather symmetric sparse neighbor array, symmetric sparse neighbor
+    # chain end-to-end vector array, and symmetric sparse neighbor chain
+    # segment number array representing the cross-linked polydisperse
+    # end-linked phantom polymer network gel
+    sparse_nghbr_arr, sparse_nghbr_r_chns_arr = (
         edges_and_edges_attr_to_sparse_nghbr_arr_and_sparse_nghbr_attr_arr(
-            en, k_max, conn_chns_gel, binary_edges_type=conn_chns_type_gel,
-            edges_attr=n_chns_gel, symmtry=True)
+            en, k_max, conn_chns_gel, binary_edges_type=None,
+            edges_attr=r_chns_gel, symmtry=True, antisymmtry=True)
+    )
+    _, sparse_nghbr_n_chns_arr = (
+        edges_and_edges_attr_to_sparse_nghbr_arr_and_sparse_nghbr_attr_arr(
+            en, k_max, conn_chns_gel, binary_edges_type=None,
+            edges_attr=n_chns_gel, symmtry=True, antisymmtry=False)
     )
 
-    # Make a copy of the sparse neighbor chain segment number array.
-    # The original array stores the effective/equivalent chain segment
+    # Make a copy of the sparse neighbor chain segment number array. The
+    # original array stores the effective/equivalent chain segment
     # numbers in the elastically-effective cross-linked network. The
     # copied array stores the naive chain segment numbers in the
     # elastically-effective cross-linked network, which will be
@@ -1178,37 +1440,43 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
     while True:
         # Multichain evaluation
         (multichain_cnvrsn, num_multichains, sparse_nghbr_arr,
-         sparse_nghbr_n_chns_arr, naive_sparse_nghbr_n_chns_arr) = (
+         sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+         naive_sparse_nghbr_n_chns_arr) = (
             elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel_multichain_eval(
-                en, num_multichains, sparse_nghbr_arr, sparse_nghbr_n_chns_arr,
-                naive_sparse_nghbr_n_chns_arr)
+                en, num_multichains, sparse_nghbr_arr, sparse_nghbr_r_chns_arr,
+                sparse_nghbr_n_chns_arr, naive_sparse_nghbr_n_chns_arr)
         )
         if multichain_cnvrsn: continue
         else:
             # Bridge center node evaluation
             (bridge_center_node_elim, num_bridge_center_nodes, sparse_nghbr_arr,
-             sparse_nghbr_n_chns_arr, naive_sparse_nghbr_n_chns_arr) = (
+             sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+             naive_sparse_nghbr_n_chns_arr) = (
                 elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel_bridge_center_node_eval(
                     en, num_bridge_center_nodes, sparse_nghbr_arr,
-                    sparse_nghbr_n_chns_arr, naive_sparse_nghbr_n_chns_arr)
+                    sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+                    naive_sparse_nghbr_n_chns_arr)
             )
             if bridge_center_node_elim: continue
             else:
                 # Dangling node evaluation
                 (dangling_node_elim, num_dangling_nodes, sparse_nghbr_arr,
-                 sparse_nghbr_n_chns_arr, naive_sparse_nghbr_n_chns_arr) = (
+                 sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+                 naive_sparse_nghbr_n_chns_arr) = (
                     elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel_dangling_node_eval(
                         en, num_dangling_nodes, sparse_nghbr_arr,
-                        sparse_nghbr_n_chns_arr, naive_sparse_nghbr_n_chns_arr)
+                        sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+                        naive_sparse_nghbr_n_chns_arr)
                 )
                 if dangling_node_elim: continue
                 else:
                     # Primary loop evaluation
                     (primary_loop_elim, num_primary_loops, sparse_nghbr_arr,
-                     sparse_nghbr_n_chns_arr, naive_sparse_nghbr_n_chns_arr) = (
+                     sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
+                     naive_sparse_nghbr_n_chns_arr) = (
                         elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel_primary_loop_eval(
                             en, num_primary_loops, sparse_nghbr_arr,
-                            sparse_nghbr_n_chns_arr,
+                            sparse_nghbr_r_chns_arr, sparse_nghbr_n_chns_arr,
                             naive_sparse_nghbr_n_chns_arr)
                     )
                     if primary_loop_elim: continue
@@ -1217,19 +1485,21 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
                     # procedure has finished
                     else: break
 
-    # Gather chains array, chain types array, and effective/equivalent
-    # chain segment numbers array of the elastically-effective
-    # cross-linked polydisperse end-linked phantom polymer network gel
-    conn_chns_gel_ee, conn_chns_type_gel_ee, n_chns_gel_ee = (
+    # Gather chains array, chain end-to-end vector array,
+    # effective/equivalent chain segment numbers array, and naive chain
+    # segment numbers array of the elastically-effective cross-linked
+    # polydisperse end-linked phantom polymer network gel
+    conn_chns_ee_gel, r_chns_ee_gel = (
         sparse_nghbr_arr_and_sparse_nghbr_attr_arr_to_edges_and_edges_attr(
-            sparse_nghbr_arr, return_binary_edges_type=True,
+            sparse_nghbr_arr, return_binary_edges_type=False,
+            sparse_nghbr_attr_arr=sparse_nghbr_r_chns_arr)
+    )
+    _, n_chns_ee_gel = (
+        sparse_nghbr_arr_and_sparse_nghbr_attr_arr_to_edges_and_edges_attr(
+            sparse_nghbr_arr, return_binary_edges_type=False,
             sparse_nghbr_attr_arr=sparse_nghbr_n_chns_arr)
     )
-    
-    # Gather naive chain segment numbers array of the
-    # elastically-effective cross-linked polydisperse end-linked phantom
-    # polymer network gel
-    _, naive_n_chns_gel_ee = (
+    _, naive_n_chns_ee_gel = (
         sparse_nghbr_arr_and_sparse_nghbr_attr_arr_to_edges_and_edges_attr(
             sparse_nghbr_arr, return_binary_edges_type=False,
             sparse_nghbr_attr_arr=naive_sparse_nghbr_n_chns_arr)
@@ -1240,197 +1510,16 @@ def elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_ne
     # elastically-effective chain segments, and total number of
     # elastically-effective chain segments in the elastically-effective
     # cross-linked polydisperse end-linked phantom polymer network gel
-    en_gel_ee = int(
-        np.count_nonzero(core_nodes_type[np.unique(conn_chns_gel_ee)]==clnkr_type))
-    em_gel_ee = np.shape(conn_chns_gel_ee)[0]
-    en_n_gel_ee = np.sum(n_chns_gel_ee)
-    en_n_tot_gel_ee = np.sum(naive_n_chns_gel_ee)
+    en_ee_gel = int(
+        np.count_nonzero(core_nodes_type[np.unique(conn_chns_ee_gel)]==clnkr_type))
+    em_ee_gel = np.shape(conn_chns_ee_gel)[0]
+    en_n_ee_gel = np.sum(n_chns_ee_gel)
+    en_n_tot_ee_gel = np.sum(naive_n_chns_ee_gel)
     
     return (
-        conn_chns_gel_ee, conn_chns_type_gel_ee, n_chns_gel_ee,
-        naive_n_chns_gel_ee, en_gel_ee, em_gel_ee, en_n_gel_ee, en_n_tot_gel_ee,
-        num_multichains, num_bridge_center_nodes, num_dangling_nodes,
-        num_primary_loops
-    )
-
-def step_by_step_elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel_procedure(
-        en: int,
-        k_max: int,
-        conn_chns_gel: npt.NDArray[np.int64],
-        conn_chns_type_gel: npt.NDArray[np.int64],
-        n_chns_gel: npt.NDArray[np.float64]) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
-    """Step-by-step perspective of the elastically-effective
-    cross-linked polydisperse end-linked phantom polymer network gel
-    extraction procedure.
-
-    This function extracts the elastically-effective component of a
-    cross-linked polydisperse end-linked phantom polymer network gel,
-    and records the topology of the phantom polymer network gel during
-    each step of the extraction procedure.
-
-    Polymer chain segments are denoted as type 1, and crosslinkers are
-    denoted as type 2. The phantom polymer chains that remain fully in
-    the simulation box are called core chains and are denoted as type 1
-    (which necessarily includes all primary loop chains), and phantom
-    polymer chains that cross the periodic boundary of the simulation
-    box are called periodic boundary crossing chains and are denoted as
-    type 2.
-
-    Note that this extraction procedure operates upon two
-    assumptions, as follows: (1) all chains that connect the same pair
-    of nodes are each assumed to be of the same type, and (2) during
-    bridging node consolidation, if at least one of the chains
-    (connected to the bridging node) being consolidated is a type 2
-    chain (it crosses the periodic boundary of the simulation box), then
-    the resulting consolidated chain will be a type 2 chain.
-
-    Args:
-        en (int): Number of nodes in the cross-linked polydisperse end-linked phantom polymer network.
-        k_max (int): Maximum node degree/functionality.
-        conn_chns_gel: (npt.NDArray[np.int64]): 2D array with (em, 2) int entries corresponding to the as-provided phantom polymer network gel chains/edges array.
-        conn_chns_type_gel: (npt.NDArray[np.int64]): 1D array with em int entries of the as-provided phantom polymer network gel chain type.
-        n_chns_gel: (npt.NDArray[np.float64]): 1D array with em float entries of the number of chain segments in each as-provided phantom polymer network gel chain.
-    
-    Returns:
-        tuple[npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.int64], npt.NDArray[np.float64], npt.NDArray[np.float64]]:
-        1D array of the number of multichain features that have been
-        encountered at each step in the elastically-effective
-        cross-linked polydisperse end-linked phantom polymer network gel
-        extraction procedure, 1D array of the number of bridge center
-        nodes that have been encountered at each step in the
-        elastically-effective cross-linked polydisperse end-linked
-        phantom polymer network gel extraction procedure, 1D array of
-        the number of dangling nodes that have been encountered at each
-        step in the elastically-effective cross-linked polydisperse
-        end-linked phantom polymer network gel extraction procedure, 1D
-        array of the number of primary loops that have been encountered
-        at each step in the elastically-effective cross-linked
-        polydisperse end-linked phantom polymer network gel extraction
-        procedure, 2D array of the symmetric sparse neighbor array at
-        each step in the elastically-effective cross-linked polydisperse
-        end-linked phantom polymer network gel extraction procedure, 2D
-        array of the sparse neighbor chain segment number array at each
-        step in the elastically-effective cross-linked polydisperse
-        end-linked phantom polymer network gel extraction procedure, and
-        2D array of the sparse neighbor naive chain segment number array
-        at each step in the elastically-effective cross-linked
-        polydisperse end-linked phantom polymer network gel extraction
-        procedure.
-
-    """
-    # Initialize network feature counters
-    num_multichains = 0
-    num_bridge_center_nodes = 0
-    num_dangling_nodes = 0
-    num_primary_loops = 0
-    
-    # Gather symmetric sparse neighbor array and the sparse neighbor
-    # chain segment number array representing the cross-linked
-    # polydisperse end-linked phantom polymer network gel
-    sparse_nghbr_arr, sparse_nghbr_n_chns_arr = (
-        edges_and_edges_attr_to_sparse_nghbr_arr_and_sparse_nghbr_attr_arr(
-            en, k_max, conn_chns_gel, binary_edges_type=conn_chns_type_gel,
-            edges_attr=n_chns_gel, symmtry=True)
-    )
-
-    # Make a copy of the sparse neighbor chain segment number array.
-    # The original array stores the effective/equivalent chain segment
-    # numbers in the elastically-effective cross-linked network. The
-    # copied array stores the naive chain segment numbers in the
-    # elastically-effective cross-linked network, which will be
-    # necessary for eventually calculating the total number of chain
-    # segments in the elastically-effective cross-linked network.
-    naive_sparse_nghbr_n_chns_arr = sparse_nghbr_n_chns_arr.copy()
-
-    # Initialize lists that will store the network feature counters,
-    # symmetric sparse neighbor array, sparse neighbor chain segment
-    # number array, and the sparse neighbor naive chain segment number
-    # array during each step of the elastically-effective cross-linked
-    # polydisperse end-linked phantom polymer network gel extraction
-    # procedure
-    num_multichains_gel_ee_extrctn_prcdre = []
-    num_bridge_center_nodes_gel_ee_extrctn_prcdre = []
-    num_dangling_nodes_gel_ee_extrctn_prcdre = []
-    num_primary_loops_gel_ee_extrctn_prcdre = []
-    sparse_nghbr_arr_gel_ee_extrctn_prcdre = []
-    sparse_nghbr_n_chns_arr_gel_ee_extrctn_prcdre = []
-    naive_sparse_nghbr_n_chns_arr_gel_ee_extrctn_prcdre = []
-
-    # Elastically-effective cross-linked polydisperse end-linked phantom
-    # polymer network gel extraction procedure
-    while True:
-        # Store the network feature counters, symmetric sparse neighbor
-        # array, sparse neighbor chain segment number array, and the
-        # sparse neighbor naive chain segment number array at the
-        # beginning of this particular step of the elastically-effective
-        # cross-linked polydisperse end-linked phantom polymer network
-        # gel extraction procedure
-        num_multichains_gel_ee_extrctn_prcdre.append(num_multichains)
-        num_bridge_center_nodes_gel_ee_extrctn_prcdre.append(
-            num_bridge_center_nodes)
-        num_dangling_nodes_gel_ee_extrctn_prcdre.append(num_dangling_nodes)
-        num_primary_loops_gel_ee_extrctn_prcdre.append(num_primary_loops)
-        sparse_nghbr_arr_gel_ee_extrctn_prcdre.append(sparse_nghbr_arr)
-        sparse_nghbr_n_chns_arr_gel_ee_extrctn_prcdre.append(
-            sparse_nghbr_n_chns_arr)
-        naive_sparse_nghbr_n_chns_arr_gel_ee_extrctn_prcdre.append(
-            naive_sparse_nghbr_n_chns_arr)
-
-        # Multichain evaluation
-        (multichain_cnvrsn, num_multichains, sparse_nghbr_arr,
-         sparse_nghbr_n_chns_arr, naive_sparse_nghbr_n_chns_arr) = (
-            elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel_multichain_eval(
-                en, num_multichains, sparse_nghbr_arr, sparse_nghbr_n_chns_arr,
-                naive_sparse_nghbr_n_chns_arr)
-        )
-        if multichain_cnvrsn: continue
-        else:
-            # Bridge center node evaluation
-            (bridge_center_node_elim, num_bridge_center_nodes, sparse_nghbr_arr,
-             sparse_nghbr_n_chns_arr, naive_sparse_nghbr_n_chns_arr) = (
-                elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel_bridge_center_node_eval(
-                    en, num_bridge_center_nodes, sparse_nghbr_arr,
-                    sparse_nghbr_n_chns_arr, naive_sparse_nghbr_n_chns_arr)
-            )
-            if bridge_center_node_elim: continue
-            else:
-                # Dangling node evaluation
-                (dangling_node_elim, num_dangling_nodes, sparse_nghbr_arr,
-                 sparse_nghbr_n_chns_arr, naive_sparse_nghbr_n_chns_arr) = (
-                    elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel_dangling_node_eval(
-                        en, num_dangling_nodes, sparse_nghbr_arr,
-                        sparse_nghbr_n_chns_arr, naive_sparse_nghbr_n_chns_arr)
-                )
-                if dangling_node_elim: continue
-                else:
-                    # Primary loop evaluation
-                    (primary_loop_elim, num_primary_loops, sparse_nghbr_arr,
-                     sparse_nghbr_n_chns_arr, naive_sparse_nghbr_n_chns_arr) = (
-                        elastically_effective_crosslinked_polydisperse_end_linked_phantom_polymer_network_gel_primary_loop_eval(
-                            en, num_primary_loops, sparse_nghbr_arr,
-                            sparse_nghbr_n_chns_arr,
-                            naive_sparse_nghbr_n_chns_arr)
-                    )
-                    if primary_loop_elim: continue
-                    # Elastically-effective cross-linked polydisperse
-                    # end-linked phantom polymer network extraction
-                    # procedure has finished
-                    else: break
-
-    # Return the network feature counters, symmetric sparse neighbor
-    # array, sparse neighbor chain segment number array, and the
-    # sparse neighbor naive chain segment number array, each as an
-    # array, as they appear at each step of the elastically-effective
-    # cross-linked polydisperse end-linked phantom polymer network gel
-    # extraction procedure
-    return (
-        np.asarray(num_multichains_gel_ee_extrctn_prcdre, dtype=int),
-        np.asarray(num_bridge_center_nodes_gel_ee_extrctn_prcdre, dtype=int),
-        np.asarray(num_dangling_nodes_gel_ee_extrctn_prcdre, dtype=int),
-        np.asarray(num_primary_loops_gel_ee_extrctn_prcdre, dtype=int),
-        np.asarray(sparse_nghbr_arr_gel_ee_extrctn_prcdre, dtype=int),
-        np.asarray(sparse_nghbr_n_chns_arr_gel_ee_extrctn_prcdre, dtype=float),
-        np.asarray(naive_sparse_nghbr_n_chns_arr_gel_ee_extrctn_prcdre, dtype=float)
+        conn_chns_ee_gel, r_chns_ee_gel, n_chns_ee_gel, naive_n_chns_ee_gel,
+        en_ee_gel, em_ee_gel, en_n_ee_gel, en_n_tot_ee_gel, num_multichains,
+        num_bridge_center_nodes, num_dangling_nodes, num_primary_loops
     )
 
 def predict_xi_from_cnvrsn_for_crosslinked_polydisperse_end_linked_polymer_network(

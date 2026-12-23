@@ -39,6 +39,9 @@ def master_w_c_func(w_c_dist: str):
     elif w_c_dist == "inext_kuhn_grun_fjc":
         from src.helpers.inext_kuhn_grun_fjc import w_c_func
         return w_c_func
+    elif w_c_dist == "inext_morovati_dargazany_fjc":
+        from src.helpers.inext_morovati_dargazany_fjc import w_c_func
+        return w_c_func
     elif w_c_dist == "cufjc":
         from src.helpers.cufjc import w_c_func
         return w_c_func
@@ -77,6 +80,7 @@ def master_w_c_args_func(
     """
     if w_c_dist == "inext_gaussian_fjc": return tuple([])
     elif w_c_dist == "inext_kuhn_grun_fjc": return gamma_crits # gamma_crits = gamma_crit
+    elif w_c_dist == "inext_morovati_dargazany_fjc": return gamma_crits # gamma_crits = gamma_crit
     elif w_c_dist == "cufjc":
         _, gamma_n_crit, gamma_pade_to_bergstrom_crit, gamma_crit = gamma_crits
         w_c_args = (
@@ -158,6 +162,9 @@ def master_dw_c__dy_clnk_func(w_c_dist: str):
     elif w_c_dist == "inext_kuhn_grun_fjc":
         from src.helpers.inext_kuhn_grun_fjc import dw_c__dy_clnk_func
         return dw_c__dy_clnk_func
+    elif w_c_dist == "inext_morovati_dargazany_fjc":
+        from src.helpers.inext_morovati_dargazany_fjc import dw_c__dy_clnk_func
+        return dw_c__dy_clnk_func
     elif w_c_dist == "cufjc":
         from src.helpers.cufjc import dw_c__dy_clnk_func
         return dw_c__dy_clnk_func
@@ -195,6 +202,7 @@ def master_dw_c__dy_clnk_args_func(
     """
     if w_c_dist == "inext_gaussian_fjc": return tuple([])
     elif w_c_dist == "inext_kuhn_grun_fjc": return gamma_crits # gamma_crits = gamma_crit
+    elif w_c_dist == "inext_morovati_dargazany_fjc": return gamma_crits # gamma_crits = gamma_crit
     elif w_c_dist == "cufjc":
         _, _, gamma_pade_to_bergstrom_crit, gamma_crit = gamma_crits
         dw_c__dy_clnk_args = (
@@ -227,6 +235,9 @@ def master_d2w_c__dy_clnk_dy_clnk_func(w_c_dist: str):
         return d2w_c__dy_clnk_dy_clnk_func
     elif w_c_dist == "inext_kuhn_grun_fjc":
         from src.helpers.inext_kuhn_grun_fjc import d2w_c__dy_clnk_dy_clnk_func
+        return d2w_c__dy_clnk_dy_clnk_func
+    elif w_c_dist == "inext_morovati_dargazany_fjc":
+        from src.helpers.inext_morovati_dargazany_fjc import d2w_c__dy_clnk_dy_clnk_func
         return d2w_c__dy_clnk_dy_clnk_func
     elif w_c_dist == "cufjc":
         from src.helpers.cufjc import d2w_c__dy_clnk_dy_clnk_func

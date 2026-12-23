@@ -85,7 +85,7 @@ def main(cfg: DictConfig) -> None:
     l_n_eq_clnks = np.empty_like(n_clnks)
     kappa_n_clnks = np.empty_like(n_clnks)
     zeta_n_char_clnks = np.empty_like(n_clnks)
-    w_c_dist_clnks = np.empty_like(n_clnks, dtype="U19")
+    w_c_dist_clnks = np.empty_like(n_clnks, dtype="U28")
     for chn_indx in np.ndindex(np.shape(n_clnks)):
         l_n_eq_clnks[chn_indx] = l_n_eq
         kappa_n_clnks[chn_indx] = kappa_n
