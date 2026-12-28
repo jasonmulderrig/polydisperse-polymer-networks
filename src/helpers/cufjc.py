@@ -1732,8 +1732,8 @@ def epsilon_n_diss_hat_rate_independent_scission_func(
         gamma_crit (float): Critical absolute/equilibrium chain stretch.
     
     Returns:
-        npt.ArrayLike: Nondimensional rate-independent dissipated
-        segment scission energy.
+        float: Nondimensional rate-independent dissipated segment
+        scission energy.
     
     """
     # Dissipated energy cannot be destroyed
@@ -1822,8 +1822,8 @@ def epsilon_cn_diss_hat_rate_independent_scission_func(
         gamma_crit (float): Critical absolute/equilibrium chain stretch.
     
     Returns:
-        npt.ArrayLike: Nondimensional rate-independent dissipated chain
-        scission energy per segment.
+        float: Nondimensional rate-independent dissipated chain scission
+        energy per segment.
     
     """
     # Dissipated energy cannot be destroyed
@@ -2009,6 +2009,86 @@ def epsilon_cn_diss_hat_crit_rate_independent_scission_func(
     
     # Deduce critical dissipated chain scission energy per segment
     return epsilon_cn_diss_hat[-1]
+
+def epsilon_n_diss_hat_equiv_func(
+        gamma_n_hat: npt.ArrayLike,
+        epsilon_n_diss_hat_crit: float,
+        kappa_n: float,
+        zeta_n_char: float,
+        gamma_n_pade_to_bergstrom_crit: float,
+        gamma_n_crit: float,
+        gamma_c_eq_pade_to_bergstrom_crit: float,
+        gamma_c_eq_crit: float) -> npt.ArrayLike:
+    """Nondimensional rate-independent dissipated segment scission
+    energy.
+
+    This function computes the nondimensional rate-independent
+    dissipated segment scission energy as a function of the applied
+    segment stretch via a highly accurate approximation.
+
+    Args:
+        gamma_n_hat (npt.ArrayLike): Applied segment stretch.
+        epsilon_n_diss_hat_crit (float): Nondimensional rate-independent critical dissipated segment scission energy.
+        kappa_n (float): Nondimensional segment stiffness.
+        zeta_n_char (float): Nondimensional characteristic segment potential energy scale.
+        gamma_n_pade_to_bergstrom_crit (float): Pade-to-Bergstrom critical segment stretch.
+        gamma_n_crit (float): Critical segment stretch.
+        gamma_c_eq_pade_to_bergstrom_crit (float): Pade-to-Bergstrom critical equilibrium chain stretch.
+        gamma_c_eq_crit (float): Critical equilibrium chain stretch.
+    
+    Returns:
+        npt.ArrayLike: Nondimensional rate-independent dissipated
+        segment scission energy.
+    
+    """
+    return (
+        p_n_sci_hat_func(
+            gamma_n_hat, kappa_n, zeta_n_char,
+            gamma_n_pade_to_bergstrom_crit, gamma_n_crit,
+            gamma_c_eq_pade_to_bergstrom_crit, gamma_c_eq_crit)
+        * epsilon_n_diss_hat_crit
+    )
+
+def epsilon_cn_diss_hat_equiv_func(
+        gamma_n_hat: npt.ArrayLike,
+        epsilon_cn_diss_hat_crit: float,
+        n: float | int,
+        kappa_n: float,
+        zeta_n_char: float,
+        gamma_n_pade_to_bergstrom_crit: float,
+        gamma_n_crit: float,
+        gamma_c_eq_pade_to_bergstrom_crit: float,
+        gamma_c_eq_crit: float) -> npt.ArrayLike:
+    """Nondimensional rate-independent dissipated chain scission energy
+    per segment.
+
+    This function computes the nondimensional rate-independent
+    dissipated chain scission energy per segment as a function of the
+    applied segment stretch via a highly accurate approximation.
+
+    Args:
+        gamma_n_hat (npt.ArrayLike): Applied segment stretch.
+        epsilon_cn_diss_hat_crit (float): Nondimensional rate-independent critical dissipated chain scission energy per segment.
+        n (float | int): Number of chain segments.
+        kappa_n (float): Nondimensional segment stiffness.
+        zeta_n_char (float): Nondimensional characteristic segment potential energy scale.
+        gamma_n_pade_to_bergstrom_crit (float): Pade-to-Bergstrom critical segment stretch.
+        gamma_n_crit (float): Critical segment stretch.
+        gamma_c_eq_pade_to_bergstrom_crit (float): Pade-to-Bergstrom critical equilibrium chain stretch.
+        gamma_c_eq_crit (float): Critical equilibrium chain stretch.
+    
+    Returns:
+        npt.ArrayLike: Nondimensional rate-independent dissipated chain
+        scission energy per segment.
+    
+    """
+    return (
+        p_c_sci_hat_func(
+            gamma_n_hat, n, kappa_n, zeta_n_char,
+            gamma_n_pade_to_bergstrom_crit, gamma_n_crit,
+            gamma_c_eq_pade_to_bergstrom_crit, gamma_c_eq_crit)
+        * epsilon_cn_diss_hat_crit
+    )
 
 def A_n_func(
         points: npt.NDArray[np.float64],
