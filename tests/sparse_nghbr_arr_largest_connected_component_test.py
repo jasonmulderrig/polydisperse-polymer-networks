@@ -9,7 +9,7 @@ logging.disable(logging.WARNING)
 
 # Import modules
 import numpy as np
-from src.helpers.graph_utils import sparse_A_arr_largest_connected_component
+from src.helpers.graph_analysis import sparse_nghbr_arr_largest_connected_component
 
 if __name__ == "__main__":
     en = 8
@@ -27,7 +27,7 @@ if __name__ == "__main__":
     edges_attr_orig = np.array([2., 4., 7., 8., 9., 6., 5., 3.])
 
     # Test 1
-    edges_lcc = sparse_A_arr_largest_connected_component(
+    edges_lcc = sparse_nghbr_arr_largest_connected_component(
         en, k_max, edges_orig, binary_edges_type=None, edges_attr=None)
     edges_lcc_true = np.array([
         [0, 0],
@@ -39,7 +39,7 @@ if __name__ == "__main__":
     assert np.array_equal(edges_lcc, edges_lcc_true)
 
     # Test 2
-    edges_lcc, binary_edges_type_lcc = sparse_A_arr_largest_connected_component(
+    edges_lcc, binary_edges_type_lcc = sparse_nghbr_arr_largest_connected_component(
         en, k_max, edges_orig, binary_edges_type=binary_edges_type_orig,
         edges_attr=None)
     edges_lcc_true = np.array([
@@ -54,7 +54,7 @@ if __name__ == "__main__":
     assert np.array_equal(binary_edges_type_lcc, binary_edges_type_lcc_true)
 
     # Test 3
-    edges_lcc, edges_attr_lcc = sparse_A_arr_largest_connected_component(
+    edges_lcc, edges_attr_lcc = sparse_nghbr_arr_largest_connected_component(
         en, k_max, edges_orig, binary_edges_type=None,
         edges_attr=edges_attr_orig)
     edges_lcc_true = np.array([
@@ -69,7 +69,7 @@ if __name__ == "__main__":
     assert np.array_equal(edges_attr_lcc, edges_attr_lcc_true)
 
     # Test 4
-    edges_lcc, binary_edges_type_lcc, edges_attr_lcc = sparse_A_arr_largest_connected_component(
+    edges_lcc, binary_edges_type_lcc, edges_attr_lcc = sparse_nghbr_arr_largest_connected_component(
         en, k_max, edges_orig, binary_edges_type=binary_edges_type_orig,
         edges_attr=edges_attr_orig)
     edges_lcc_true = np.array([
