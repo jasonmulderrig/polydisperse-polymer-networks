@@ -1200,6 +1200,35 @@ def xi_c_vec_func(
         * gamma_vec / gamma
     )
 
+def gamma_n_xi_c_hat_func(
+        xi_c_hat: npt.ArrayLike,
+        kappa_n: float,
+        xi_c_crit: float) -> npt.ArrayLike:
+    """Segment stretch under an applied chain force.
+    
+    This function returns the segment stretch under an applied chain
+    force.
+
+    Args:
+        xi_c_hat (npt.ArrayLike): Applied chain force.
+        kappa_n (float): Nondimensional segment stiffness.
+        xi_c_crit (float): Critical nondimensional chain force.
+    
+    Returns:
+        npt.ArrayLike: Segment stretch under an applied chain force.
+    
+    """
+    xi_c_hat_isscalar = np.isscalar(xi_c_hat)
+    if xi_c_hat_isscalar: xi_c_hat = np.asarray([xi_c_hat])
+    gamma_n = np.empty_like(xi_c_hat)
+
+    for indx in np.ndindex(np.shape(xi_c_hat)):
+        xi_c_hat_val = xi_c_hat[indx]
+        if xi_c_hat_val > xi_c_crit + 1.e-14: gamma_n[indx] = np.nan
+        else: gamma_n[indx] = 1. + xi_c_hat_val / kappa_n
+
+    return gamma_n.item() if xi_c_hat_isscalar else gamma_n
+
 def dw_c__dy_clnk_func(
         gamma_vec: npt.NDArray[np.float64],
         gamma: float,
